@@ -18,4 +18,8 @@ Wymagania lokalne to kompilator C++20, CMake 3.22 lub nowszy, Git i OpenSSL. Pro
 
 Transmisja jest stereofoniczna. RTT wskazuje czas obiegu między klientem i relayem. Docelowe opóźnienie od DAW do głośnika wymaga pomiaru na docelowym łączu i urządzeniach. PCM jest nieskompresowany w transporcie. Przeglądarka, system i interfejs audio mogą przeliczać częstotliwość, regulować poziom lub obcinać próbki spoza zakresu wyjścia.
 
-Pakiety lokalne są dostępne po kompilacji w build/RAL_artefacts. Przed redystrybucją plików wtyczki ustal warunki licencyjne JUCE i własnego kodu.
+Gotowe paczki VST3 i CLAP, instrukcję PDF oraz odpowiadające im źródła znajdziesz w [Releases](https://github.com/logik93/RAL-Remote-Audio-Link-/releases). Rozpakuj paczkę dla swojego systemu i skopiuj wybrany format do katalogu wtyczek DAW. Po lokalnej kompilacji oba formaty znajdziesz w build/RAL_artefacts.
+
+## Licencja
+
+RAL jest dostępny na licencji [AGPL-3.0-only](LICENSE). [Informacje o zależnościach](NOTICE.md) opisują warunki dołączonych komponentów.
