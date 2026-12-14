@@ -9,6 +9,9 @@ use Ratchet\Server\IoServer;
 use Ratchet\WebSocket\WsServer;
 use Ratchet\WebSocket\WsServerInterface;
 use Ratchet\RFC6455\Messaging\Frame;
+use Ratchet\RFC6455\Messaging\CloseFrameChecker;
+use Ratchet\RFC6455\Messaging\MessageBuffer;
+use Psr\Http\Message\RequestInterface;
 use React\EventLoop\Loop;
 use React\Socket\SocketServer;
 
@@ -102,13 +105,14 @@ final class Relay implements MessageComponentInterface, WsServerInterface
     private function format(Peer $peer, array $data, int $id): void
     {
         $rate = $data['rate'] ?? null;
-        if (($data['type'] ?? '')!=='format' || ($data['codec'] ?? null)!==2 || ($data['channels'] ?? null)!==2
+        if (($data['type'] ?? '')!=='format' || !in_array($data['codec'] ?? null,[1,2],true) || ($data['channels'] ?? null)!==2
+            || (($data['codec'] ?? null)===1 && $rate!==48000)
             || !in_array($rate,[44100,48000,88200,96000,176400,192000],true)) {
             $peer->socket->close(1002);
             return;
         }
         $this->epoch[$id] = ($this->epoch[$id] ?? 0)+1;
-        $peer->format = ['type'=>'format','epoch'=>$this->epoch[$id],'codec'=>2,'rate'=>$rate,'channels'=>2];
+        $peer->format = ['type'=>'format','epoch'=>$this->epoch[$id],'codec'=>$data['codec'],'rate'=>$rate,'channels'=>2];
         $peer->seq = $peer->nextSample = 0;
         foreach ($this->listeners[$id] ?? [] as $listener) $this->send($listener->socket,$peer->format);
     }
@@ -155,8 +159,9 @@ final class Relay implements MessageComponentInterface, WsServerInterface
         if ($h['magic']!==0x5241 || $h['version']!==1 || $h['flags']>1 || $h['seq']!==$peer->seq
             || $h['sample']<$peer->nextSample || (!$h['flags'] && $h['sample']!==$peer->nextSample)
             || $h['sample']>PHP_INT_MAX-2000 || $h['rate']!==$peer->format['rate']
-            || $h['channels']!==2 || $h['codec']!==2 || $h['frames']!==intdiv($h['rate'],100)
-            || $size!==24+8*$h['frames']) { $socket->close(1002); return; }
+            || $h['channels']!==2 || $h['codec']!==$peer->format['codec']
+            || ($h['codec']===2 && ($h['frames']!==intdiv($h['rate'],100) || $size!==24+8*$h['frames']))
+            || ($h['codec']===1 && ($h['frames']!==960 || $size<25 || $size>1299))) { $socket->close(1002); return; }
         $peer->seq = ($peer->seq+1)&0xffffffff;
         $peer->nextSample = $h['sample']+$h['frames'];
         $frame = new Frame($payload,true,Frame::OP_BINARY);
@@ -198,6 +203,25 @@ final class Relay implements MessageComponentInterface, WsServerInterface
     public function onError(ConnectionInterface $conn, Exception $error): void { $conn->close(); }
 }
 
+final class LimitedWsServer extends WsServer
+{
+    public function __construct(private Relay $relay) { parent::__construct($relay); }
+
+    public function onOpen(ConnectionInterface $conn, ?RequestInterface $request = null)
+    {
+        parent::onOpen($conn, $request);
+        if (!$this->connections->contains($conn)) return;
+        $context = $this->connections[$conn];
+        $websocket = $context->connection;
+        // Apply limits before Ratchet assembles fragmented messages.
+        $context->buffer = new MessageBuffer(new CloseFrameChecker(),
+            fn($message) => $this->relay->onMessage($websocket, $message),
+            fn($frame) => $this->onControlFrame($frame, $websocket),
+            true, null, 16384, 16384);
+    }
+}
+
+#[AllowDynamicProperties]
 final class BoundedConnection extends IoConnection
 {
     public int $resourceId;
@@ -232,7 +256,7 @@ $db = db();
 // Keep database lock contention out of the media path.
 $db->exec('PRAGMA busy_timeout=0; DELETE FROM presence');
 $relay = new Relay($db);
-$ws = new WsServer($relay);
+$ws = new LimitedWsServer($relay);
 $ws->enableKeepAlive(Loop::get(),15);
 $server = new BoundedServer(new HttpServer($ws),new SocketServer('127.0.0.1:8081'),Loop::get());
 Loop::addPeriodicTimer(2,static function () use ($relay): void {

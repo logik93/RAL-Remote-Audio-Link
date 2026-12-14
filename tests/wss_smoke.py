@@ -29,7 +29,7 @@ async def smoke(probe, directory):
         try:
             assert ws.subprotocol == "ral.v1"
             assert json.loads(await ws.recv()) == {
-                "type": "auth", "role": "publish", "ticket": "local-smoke",
+                "type": "auth", "role": "publish", "ticket": "t" * 43,
             }
             await ws.send('{"type":"ready"}')
             message = await ws.recv()
@@ -62,7 +62,7 @@ async def smoke(probe, directory):
     async with serve(receive, "127.0.0.1", 0, ssl=tls, subprotocols=["ral.v1"]) as server:
         port = server.sockets[0].getsockname()[1]
         process = await asyncio.create_subprocess_exec(
-            probe, f"wss://localhost:{port}/ws", "local-smoke", cert
+            probe, f"wss://localhost:{port}/ws", "t" * 43, cert
         )
         try:
             await asyncio.wait_for(result, 8)

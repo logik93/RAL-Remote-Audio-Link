@@ -38,7 +38,7 @@ article p { margin: 4px 0 0; }
 article strong, code { overflow-wrap: anywhere; }
 label { display: block; margin: 12px 0; color: var(--muted); font-size: .88rem; }
 input, select, button { font: inherit; }
-input:not([type=hidden]), select { display: block; width: 100%; padding: 10px 12px; margin-top: 4px; background: #101513; color: inherit; border: 1px solid var(--border); border-radius: 8px; }
+input:not([type=hidden]):not([type=checkbox]), select { display: block; width: 100%; padding: 10px 12px; margin-top: 4px; background: #101513; color: inherit; border: 1px solid var(--border); border-radius: 8px; }
 input[type=range] { accent-color: var(--accent); padding-inline: 0; }
 .volume { margin-top: 22px; }
 button { cursor: pointer; border: 1px solid transparent; background: var(--accent); color: #14200f; border-radius: 99px; padding: 9px 16px; font-size: .88rem; font-weight: 700; }
@@ -49,3 +49,7 @@ button:disabled { opacity: .46; cursor: default; }
     header { padding-bottom: 24px; }
     .player, .grid { grid-template-columns: 1fr; }
 }
+
+details { margin-bottom: 14px; color: var(--muted); font-size: .88rem; }
+summary { cursor: pointer; }
+details form { padding: 2px 0 8px; }

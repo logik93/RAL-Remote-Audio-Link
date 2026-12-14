@@ -31,7 +31,8 @@ async function main() {
         const {ticket} = await response.json();
 
         const listener = await browser.newPage({viewport: {width: 390, height: 844}});
-        await listener.addInitScript(() => {
+        await listener.addInitScript(forceWasm => {
+            if (forceWasm) window.AudioDecoder = undefined;
             const createGain = AudioContext.prototype.createGain;
             AudioContext.prototype.createGain = function () {
                 const gain = createGain.call(this);
@@ -41,7 +42,7 @@ async function main() {
                 window.testSignal = {analyser, rate: this.sampleRate};
                 return gain;
             };
-        });
+        }, process.env.RAL_TEST_WASM === '1');
         const errors = [];
         listener.on('pageerror', error => errors.push(error.message));
         await listener.goto(link);
@@ -53,7 +54,15 @@ async function main() {
         await listener.getByRole('button', {name: 'Odtwarzaj'}).click();
         await listener.getByText('Oczekiwanie na nadawcę').waitFor();
 
-        publisher = spawn(probe, [origin.replace('https://', 'wss://') + '/ws', ticket, cert]);
+        const second = await browser.newPage();
+        await second.goto(link);
+        await second.getByLabel('Hasło sesji').fill('dial-tone');
+        await second.getByRole('button', {name:'Odtwarzaj'}).click();
+        await second.getByText('Oczekiwanie na nadawcę').waitFor();
+        const startedAt = performance.now();
+
+        const quality = process.env.RAL_TEST_CODEC || 'pcm';
+        publisher = spawn(probe, [origin.replace('https://', 'wss://') + '/ws', ticket, cert, quality]);
         const exit = once(publisher, 'exit');
         await listener.getByText('Na żywo', {exact: true}).waitFor();
         await listener.waitForFunction(() => {
@@ -63,6 +72,8 @@ async function main() {
             const peak = bins.reduce((best, value, index) => value > bins[best] ? index : best, 0);
             return Math.abs(peak * rate / analyser.fftSize - 440) < 15 && bins[peak] > -50;
         }, null, {timeout: 3000});
+        const loopback = Math.round(performance.now() - startedAt);
+        await second.getByText('Na żywo', {exact:true}).waitFor();
         await listener.getByRole('button', {name: 'Pauza'}).click();
         await listener.getByText('Wstrzymano', {exact: true}).waitFor();
         assert.equal((await exit)[0], 0);
@@ -76,8 +87,15 @@ async function main() {
         await owner.goto(origin);
         await owner.getByRole('button', {name: 'Zamknij'}).click();
         assert.equal((await owner.request.get(link)).status(), 404);
+        if (process.env.RAL_TEST_API === '1') {
+            const apiProbe = spawn(probe, [origin.replace('https://', 'wss://') + '/ws', token, cert, 'api']);
+            assert.equal((await once(apiProbe, 'exit'))[0], 0);
+            await owner.goto(origin);
+            await owner.getByText('Probe API', {exact:true}).waitFor();
+        }
         assert.deepEqual(errors, []);
-        console.log('HTTPS panel, password, WSS PCM 440 Hz, pause and session closure verified in Chromium');
+        console.log('Chromium: HTTPS, password, 440 Hz, two listeners, pause, replay rejection and closed link');
+        console.log('Local probe start to detected tone: ' + loopback + ' ms (includes handshake and FFT window)');
     } finally {
         if (publisher && publisher.exitCode === null) publisher.kill();
         await browser.close();

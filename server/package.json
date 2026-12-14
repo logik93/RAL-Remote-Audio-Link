@@ -1,0 +1,10 @@
+{
+  "name": "ral-listener",
+  "private": true,
+  "scripts": {
+    "build": "node bin/browser-assets.cjs"
+  },
+  "dependencies": {
+    "opus-decoder": "0.7.12"
+  }
+}

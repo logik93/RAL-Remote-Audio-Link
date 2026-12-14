@@ -2,3 +2,5 @@
 __pycache__/
 /server/vendor/
 /server/var/
+/server/node_modules/
+/server/public/opus-decoder.min.js

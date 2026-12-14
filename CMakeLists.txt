@@ -16,11 +16,24 @@ set(USE_ZLIB OFF CACHE BOOL "" FORCE)
 set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
 FetchContent_Declare(ixwebsocket GIT_REPOSITORY https://github.com/machinezone/IXWebSocket.git
     GIT_TAG 2efe037c9cc96fd536774f17bdb5215161ee5087)
-FetchContent_MakeAvailable(ixwebsocket)
+set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
+set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
+FetchContent_Declare(opus GIT_REPOSITORY https://github.com/xiph/opus.git
+    GIT_TAG 5ec2f3c915d0529b94a3a302969c673531654824)
+FetchContent_Declare(samplerate GIT_REPOSITORY https://github.com/libsndfile/libsamplerate.git
+    GIT_TAG b9c20b93660c3683fda12e3c2a01f0021bf96c56)
+FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git
+    GIT_TAG 65ee68451d8eb2b5f3a30b410476ab83deb3289b)
+function(ral_audio_dependencies)
+    set(BUILD_TESTING OFF)
+    set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+    FetchContent_MakeAvailable(ixwebsocket opus samplerate json)
+endfunction()
+ral_audio_dependencies()
 
 add_library(ral_stream STATIC plugin/src/Stream.cpp)
 target_include_directories(ral_stream PUBLIC plugin/src)
-target_link_libraries(ral_stream PRIVATE ixwebsocket)
+target_link_libraries(ral_stream PRIVATE ixwebsocket opus SampleRate::samplerate nlohmann_json::nlohmann_json)
 
 if(RAL_BUILD_PLUGIN)
     FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
@@ -48,5 +61,11 @@ if(BUILD_TESTING)
         target_include_directories(ral_insert_test PRIVATE $<TARGET_PROPERTY:RAL,INCLUDE_DIRECTORIES>)
         target_compile_definitions(ral_insert_test PRIVATE $<TARGET_PROPERTY:RAL,COMPILE_DEFINITIONS>)
         add_test(NAME insert COMMAND ral_insert_test)
+        if(UNIX AND NOT APPLE)
+            add_executable(ral_clap_bypass_test tests/clap_bypass.cpp)
+            target_link_libraries(ral_clap_bypass_test PRIVATE clap-core ${CMAKE_DL_LIBS})
+            add_dependencies(ral_clap_bypass_test RAL_CLAP)
+            add_test(NAME clap-bypass COMMAND ral_clap_bypass_test $<TARGET_FILE:RAL_CLAP>)
+        endif()
     endif()
 endif()

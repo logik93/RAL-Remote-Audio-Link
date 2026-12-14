@@ -3,7 +3,7 @@ declare(strict_types=1);
 require __DIR__ . '/../src/store.php';
 
 $path = parse_url($_SERVER['REQUEST_URI'], PHP_URL_PATH);
-if (PHP_SAPI === 'cli-server' && in_array($path, ['/style.css', '/player.js'], true)) {
+if (PHP_SAPI === 'cli-server' && in_array($path, ['/style.css', '/player.js', '/opus-decoder.min.js'], true)) {
     return false;
 }
 header('Cache-Control: no-store');
@@ -11,7 +11,7 @@ header('Referrer-Policy: no-referrer');
 header('X-Content-Type-Options: nosniff');
 header("Content-Security-Policy: default-src 'self'; connect-src 'self' " .
     str_replace('https://', 'wss://', getenv('RAL_ORIGIN') ?: '') .
-    "; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
+    "; script-src 'self' 'wasm-unsafe-eval'; base-uri 'none'; frame-ancestors 'none'; form-action 'self'");
 session_start(['cookie_secure'=>true, 'cookie_httponly'=>true, 'cookie_samesite'=>'Lax', 'use_strict_mode'=>true]);
 $_SESSION['csrf'] ??= secret(24);
 $db = db();
@@ -58,16 +58,28 @@ function page(string $title, string $body, bool $player = false): void
     echo '<body><main><header><a class="brand" href="/">RAL <span>Remote Audio Link</span></a></header>', $body, '</main></body></html>';
 }
 
-if ($method === 'POST' && preg_match('~^/api/sessions/(\d+)/publish-ticket$~D', $path, $match)) {
+if ($method === 'POST' && ($path === '/api/sessions' ||
+    preg_match('~^/api/sessions/(\d+)/publish-ticket$~D', $path, $match))) {
     throttle($db, 'publish', 30);
     $authorization = $_SERVER['HTTP_AUTHORIZATION'] ?? '';
-    if (!preg_match('/^Bearer ([\w-]{43})$/D', $authorization, $bearer)) fail('Wymagany token API.',401);
+    if (!preg_match('/^Bearer ([A-Za-z0-9_-]{43})$/D', $authorization, $bearer)) fail('Wymagany token API.',401);
     $token = one($db,'SELECT * FROM api_tokens WHERE digest=? AND revoked_at IS NULL',[hash('sha256',$bearer[1])]);
     if (!$token) fail('Nieprawidłowy token.',401);
+    if ($path === '/api/sessions') {
+        $body = json_decode(file_get_contents('php://input', false, null, 0, 4097),true,8);
+        $name = is_string($body['name'] ?? null) ? trim($body['name']) : '';
+        if ($name === '' || strlen($name)>100) fail('Podaj nazwę sesji do 100 bajtów.',400);
+        execute($db,'INSERT INTO sessions (owner_id,name,slug) VALUES (?,?,?)',
+            [$token['user_id'],$name,secret(24)]);
+        $id = $db->lastInsertId();
+    } else {
+        $id = $match[1];
+    }
     $stream = one($db,'SELECT * FROM sessions WHERE id=? AND owner_id=? AND closed_at IS NULL AND (expires_at IS NULL OR expires_at>?)',
-        [$match[1],$token['user_id'],time()]);
+        [$id,$token['user_id'],time()]);
     if (!$stream) fail('Sesja jest niedostępna.',404);
-    jsonResponse(['ticket'=>issue($db,$stream,'publish',(int)$token['id'])]);
+    jsonResponse(['id'=>(int)$stream['id'],'link'=>getenv('RAL_ORIGIN').'/listen/'.$stream['slug'],
+        'ticket'=>issue($db,$stream,'publish',(int)$token['id'])], $path === '/api/sessions' ? 201 : 200);
 }
 if ($method === 'POST' && !hash_equals($_SESSION['csrf'], field('csrf'))) fail('Odśwież formularz.',403);
 
@@ -92,7 +104,7 @@ if (preg_match('~^/listen/([A-Za-z0-9_-]{32})(/ticket)?$~D', $path, $match)) {
         <div class="actions"><button id="play">Odtwarzaj</button>
         <button id="retry" type="button" class="secondary" disabled>Połącz ponownie</button></div></form>
         <label class="volume">Głośność<input id="volume" type="range" min="0" max="1" value=".65" step=".01"></label>
-        <p class="detail">Stereo PCM · <span id="latency">RTT —</span></p></div></section>', true);
+        <p class="detail"><span id="quality">Stereo</span> · <span id="latency">RTT —</span> · <span id="buffer">Bufor —</span></p></div></section>', true);
     exit;
 }
 
@@ -124,6 +136,20 @@ if ($method === 'POST' && $user) {
         execute($db,'INSERT INTO sessions (owner_id,name,slug,password_hash,expires_at) VALUES (?,?,?,?,?)',
             [$user,$name,secret(24),$password!=='' ? password_hash($password,PASSWORD_DEFAULT) : null,
             $hours!=='' ? time()+3600*(int)$hours : null]);
+        redirectHome();
+    }
+    if (preg_match('~^/sessions/(\d+)/settings$~D',$path,$match)) {
+        $password = field('password');
+        $hours = field('hours');
+        if (strlen($password)>72 || !in_array($hours,['keep','','1','24','168'],true))
+            fail('Sprawdź hasło i ważność sesji.',400);
+        $existing = one($db,'SELECT * FROM sessions WHERE id=? AND owner_id=? AND closed_at IS NULL',[$match[1],$user]);
+        if (!$existing) fail('Sesja jest niedostępna.',404);
+        $hash = field('remove_password') === '1' ? null :
+            ($password === '' ? $existing['password_hash'] : password_hash($password,PASSWORD_DEFAULT));
+        $expiry = $hours === 'keep' ? $existing['expires_at'] : ($hours === '' ? null : time()+3600*(int)$hours);
+        execute($db,'UPDATE sessions SET password_hash=?,expires_at=?,revision=revision+1 WHERE id=? AND owner_id=?',
+            [$hash,$expiry,$match[1],$user]);
         redirectHome();
     }
     if (preg_match('~^/sessions/(\d+)/close$~D',$path,$match)) {
@@ -158,9 +184,18 @@ $sessions->execute([time()-15,$user,time()]);
 $rows = '';
 foreach ($sessions as $stream) {
     $link = getenv('RAL_ORIGIN').'/listen/'.$stream['slug'];
+    $id = (int)$stream['id'];
     $rows .= '<article><div><strong>'.esc($stream['name']).'</strong><p>'.($stream['live']?'Na żywo':'Oczekuje')
-        .' · '.(int)$stream['listeners'].' słuchaczy · ID '.(int)$stream['id'].'</p><a href="'.esc($link).'">Link odsłuchu</a></div>
-        <form method="post" action="/sessions/'.(int)$stream['id'].'/close">'.csrf().'<button class="secondary">Zamknij</button></form></article>';
+        .' · '.(int)$stream['listeners'].' słuchaczy · ID '.$id.'</p><a href="'.esc($link).'">Link odsłuchu</a></div>
+        <form method="post" action="/sessions/'.$id.'/close">'.csrf().'<button class="secondary">Zamknij</button></form></article>
+        <details><summary>Dostęp do sesji</summary><form method="post" action="/sessions/'.$id.'/settings">'.csrf().'
+        <label>Nowe hasło<input name="password" type="password" placeholder="Zachowaj obecne"></label>
+        <label><input name="remove_password" type="checkbox" value="1"> Usuń istniejące hasło</label>
+        <label>Wygasa po<select name="hours"><option value="keep">Zachowaj bieżący termin</option>
+        <option value="">Bez terminu</option><option value="1">1 godzinie</option>
+        <option value="24">24 godzinach</option><option value="168">7 dniach</option></select></label>
+        <button class="secondary">Zapisz dostęp</button></form></details>';
+
 }
 $tokens = $db->prepare('SELECT id FROM api_tokens WHERE user_id=? AND revoked_at IS NULL ORDER BY id DESC');
 $tokens->execute([$user]);
