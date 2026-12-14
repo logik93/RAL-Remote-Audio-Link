@@ -26,11 +26,21 @@ jobs:
         run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DOPENSSL_ROOT_DIR="$(brew --prefix openssl@3)"
       - name: Configure Windows
         if: runner.os == 'Windows'
-        run: |
-          vcpkg install openssl:x64-windows-static-md
-          cmake -S . -B build -A x64 "-DCMAKE_TOOLCHAIN_FILE=$env:VCPKG_INSTALLATION_ROOT/scripts/buildsystems/vcpkg.cmake" -DVCPKG_TARGET_TRIPLET=x64-windows-static-md
+        run: cmake -S . -B build -A x64 "-DOPENSSL_ROOT_DIR=$env:ProgramFiles/OpenSSL"
       - name: Compile
+        if: runner.os != 'Windows'
         run: cmake --build build --config Release --parallel 3
+      - name: Compile Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          cmake --build build --config Release --parallel 3 2>&1 | Tee-Object -FilePath build.log
+          if ($LASTEXITCODE -ne 0) {
+            Select-String -Path build.log -Pattern 'error [A-Z]+[0-9]+|fatal error|LINK :|error :|CMake Error' |
+              Select-Object -First 12 |
+              ForEach-Object { Write-Output ("::error::" + $_.Line) }
+            exit 1
+          }
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
   server:

@@ -34,6 +34,10 @@ ral_audio_dependencies()
 add_library(ral_stream STATIC plugin/src/Stream.cpp)
 target_include_directories(ral_stream PUBLIC plugin/src)
 target_link_libraries(ral_stream PRIVATE ixwebsocket opus SampleRate::samplerate nlohmann_json::nlohmann_json)
+if(WIN32)
+    target_compile_definitions(ral_stream PRIVATE NOMINMAX WIN32_LEAN_AND_MEAN)
+endif()
+
 
 if(RAL_BUILD_PLUGIN)
     FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
