@@ -50,7 +50,11 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
-      - run: sudo apt-get update && sudo apt-get install -y php-cli php-sqlite3 composer
+      - name: Check preinstalled PHP and Composer
+        run: |
+          php --version
+          php --ri pdo_sqlite
+          composer --version
       - run: composer install --working-dir=server --no-interaction
       - run: npm ci --prefix server && npm run build --prefix server
       - run: find server/bin server/src server/public -name '*.php' -exec php -l {} \;

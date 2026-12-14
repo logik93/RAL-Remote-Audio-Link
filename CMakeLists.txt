@@ -10,23 +10,31 @@ set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 option(RAL_BUILD_PLUGIN "Build the JUCE plugin formats" ON)
 
 include(FetchContent)
+if(POLICY CMP0135)
+    cmake_policy(SET CMP0135 NEW)
+endif()
 set(USE_TLS ON CACHE BOOL "" FORCE)
 set(USE_OPEN_SSL ON CACHE BOOL "" FORCE)
 set(USE_ZLIB OFF CACHE BOOL "" FORCE)
 set(IXWEBSOCKET_INSTALL OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(ixwebsocket GIT_REPOSITORY https://github.com/machinezone/IXWebSocket.git
-    GIT_TAG 2efe037c9cc96fd536774f17bdb5215161ee5087)
+FetchContent_Declare(ixwebsocket
+    URL https://codeload.github.com/machinezone/IXWebSocket/tar.gz/2efe037c9cc96fd536774f17bdb5215161ee5087
+    URL_HASH SHA256=df061a0a255c938b680d4c738e2b3da74ee9dd5340bf636118061e1e0092170d)
 set(OPUS_BUILD_TESTING OFF CACHE BOOL "" FORCE)
 set(OPUS_BUILD_PROGRAMS OFF CACHE BOOL "" FORCE)
-FetchContent_Declare(opus GIT_REPOSITORY https://github.com/xiph/opus.git
-    GIT_TAG 5ec2f3c915d0529b94a3a302969c673531654824)
-FetchContent_Declare(samplerate GIT_REPOSITORY https://github.com/libsndfile/libsamplerate.git
-    GIT_TAG b9c20b93660c3683fda12e3c2a01f0021bf96c56)
-FetchContent_Declare(json GIT_REPOSITORY https://github.com/nlohmann/json.git
-    GIT_TAG 65ee68451d8eb2b5f3a30b410476ab83deb3289b)
+FetchContent_Declare(opus
+    URL https://codeload.github.com/xiph/opus/tar.gz/v1.5.2
+    URL_HASH SHA256=9480e329e989f70d69886ded470c7f8cfe6c0667cc4196d4837ac9e668fb7404)
+FetchContent_Declare(samplerate
+    URL https://codeload.github.com/libsndfile/libsamplerate/tar.gz/0.2.2
+    URL_HASH SHA256=16e881487f184250deb4fcb60432d7556ab12cb58caea71ef23960aec6c0405a)
+FetchContent_Declare(json
+    URL https://codeload.github.com/nlohmann/json/tar.gz/v3.12.0
+    URL_HASH SHA256=4b92eb0c06d10683f7447ce9406cb97cd4b453be18d7279320f7b2f025c10187)
 function(ral_audio_dependencies)
     set(BUILD_TESTING OFF)
     set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
+    set(CMAKE_POLICY_DEFAULT_CMP0077 NEW)
     FetchContent_MakeAvailable(ixwebsocket opus samplerate json)
 endfunction()
 ral_audio_dependencies()
@@ -40,8 +48,9 @@ endif()
 
 
 if(RAL_BUILD_PLUGIN)
-    FetchContent_Declare(juce GIT_REPOSITORY https://github.com/juce-framework/JUCE.git
-        GIT_TAG d6181bde38d858c283c3b7bf699ce6340c050b5d)
+    FetchContent_Declare(juce
+        URL https://codeload.github.com/juce-framework/JUCE/tar.gz/d6181bde38d858c283c3b7bf699ce6340c050b5d
+        URL_HASH SHA256=ab02a58f4cc0e42102a22e863e8bbe3aaa1c3e72899fd567154a5a1aa7898219)
     FetchContent_Declare(clap_extensions GIT_REPOSITORY https://github.com/free-audio/clap-juce-extensions.git
         GIT_TAG 6da5b6dc5b3c342c99409410c2251c3f95a0b761)
     FetchContent_MakeAvailable(juce clap_extensions)
