@@ -39,6 +39,7 @@ def binary(build, output, stem, platform):
             shutil.copy2(ROOT / file, root / Path(file).name)
         licenses = root / "licenses"
         licenses.mkdir()
+        shutil.copy2(ROOT / "licenses/GPL-3.0.txt", licenses)
         for dependency, files in DEPENDENCIES.items():
             for file in files:
                 label = dependency + "-" + file.replace("/", "-")
