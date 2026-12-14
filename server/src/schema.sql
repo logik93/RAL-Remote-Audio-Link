@@ -1,0 +1,33 @@
+PRAGMA foreign_keys=ON;
+CREATE TABLE IF NOT EXISTS users (
+ id INTEGER PRIMARY KEY, email TEXT NOT NULL UNIQUE COLLATE NOCASE,
+ password_hash TEXT NOT NULL, created_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS api_tokens (
+ id INTEGER PRIMARY KEY, user_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+ digest BLOB NOT NULL UNIQUE, created_at INTEGER NOT NULL, revoked_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS sessions (
+ id INTEGER PRIMARY KEY, owner_id INTEGER NOT NULL REFERENCES users ON DELETE CASCADE,
+ name TEXT NOT NULL CHECK(length(name) BETWEEN 1 AND 100),
+ slug TEXT NOT NULL UNIQUE CHECK(length(slug)=32), password_hash TEXT,
+ expires_at INTEGER, closed_at INTEGER, revision INTEGER NOT NULL DEFAULT 1,
+ listener_limit INTEGER NOT NULL DEFAULT 20 CHECK(listener_limit BETWEEN 1 AND 100)
+);
+CREATE INDEX IF NOT EXISTS sessions_owner ON sessions(owner_id);
+CREATE TABLE IF NOT EXISTS tickets (
+ digest BLOB PRIMARY KEY NOT NULL, session_id INTEGER NOT NULL REFERENCES sessions ON DELETE CASCADE,
+ role TEXT NOT NULL CHECK(role IN ('publish','listen')),
+ token_id INTEGER REFERENCES api_tokens ON DELETE CASCADE,
+ revision INTEGER NOT NULL, expires_at INTEGER NOT NULL,
+ CHECK((role='publish')=(token_id IS NOT NULL))
+);
+CREATE INDEX IF NOT EXISTS tickets_expiry ON tickets(expires_at);
+CREATE TABLE IF NOT EXISTS presence (
+ session_id INTEGER PRIMARY KEY REFERENCES sessions ON DELETE CASCADE,
+ live INTEGER NOT NULL CHECK(live IN (0,1)),
+ listeners INTEGER NOT NULL CHECK(listeners>=0), updated_at INTEGER NOT NULL
+);
+CREATE TABLE IF NOT EXISTS rate_limits (
+ bucket BLOB PRIMARY KEY NOT NULL, hits INTEGER NOT NULL, reset_at INTEGER NOT NULL
+);

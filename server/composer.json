@@ -1,0 +1,9 @@
+{
+  "name": "ral-project/server",
+  "type": "project",
+  "require": {
+    "php": ">=8.2",
+    "ext-pdo_sqlite": "*",
+    "cboden/ratchet": "^0.4.4"
+  }
+}

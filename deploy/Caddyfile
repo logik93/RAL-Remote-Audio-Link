@@ -1,0 +1,14 @@
+{$RAL_DOMAIN} {
+    @relay path /ws
+    handle @relay {
+        reverse_proxy 127.0.0.1:8081
+    }
+    handle {
+        root * {$RAL_DOCUMENT_ROOT}
+        php_fastcgi unix//run/php/ral.sock {
+            env RAL_ORIGIN {$RAL_ORIGIN}
+            env RAL_DB {$RAL_DB}
+        }
+        file_server
+    }
+}
