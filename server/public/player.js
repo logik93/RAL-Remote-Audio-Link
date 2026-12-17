@@ -9,7 +9,7 @@ const volume = document.querySelector('#volume');
 let context, gain, socket, request, heartbeat;
 let timeline = 0, expected = null, format = null;
 let decoder = null, mediaEpoch = 0, decoderLoad;
-let jitter = 0, arrival = null, target = 60, stableAt = 0;
+let jitter = 0, arrival = null, target = 20, stableAt = 0;
 const scheduled = new Set();
 const quality = document.querySelector('#quality');
 const queueLabel = document.querySelector('#buffer');
@@ -40,7 +40,7 @@ function stop(label = 'Paused') {
     disposeDecoder();
     format = null;
     jitter = 0;
-    target = 60;
+    target = 20;
     latency.textContent = 'RTT —';
     play.textContent = 'Play';
     status.textContent = label;
@@ -49,11 +49,11 @@ function stop(label = 'Paused') {
 function schedule(buffer) {
     const now = context.currentTime;
     if (timeline && timeline < now) {
-        target = Math.min(200, target + 20);
+        target = Math.min(200, target + 10);
         stableAt = performance.now() + 5000;
         timeline = 0;
     }
-    if (timeline - now > .25) {
+    if (timeline - now > Math.max(.080, (target + 40) / 1000)) {
         for (const source of scheduled) source.stop();
         scheduled.clear();
         timeline = 0;
@@ -112,9 +112,9 @@ async function setupCodec(config, forceWasm = false) {
             });
             native.configure(settings);
             decoder = {
-                push(bytes, timestamp) {
+                push(bytes, timestamp, duration) {
                     if (native.decodeQueueSize < 12)
-                        native.decode(new EncodedAudioChunk({type:'key', data:bytes, timestamp, duration:20000}));
+                        native.decode(new EncodedAudioChunk({type:'key', data:bytes, timestamp, duration}));
                 },
                 close() { if (native.state !== 'closed') native.close(); },
             };
@@ -148,21 +148,21 @@ function audio(payload) {
     if (view.getUint16(0) !== 0x5241 || view.getUint8(2) !== 1 ||
         view.getUint32(16) !== format.rate || view.getUint8(20) !== 2 ||
         view.getUint8(21) !== format.codec || timestamp > BigInt(Number.MAX_SAFE_INTEGER)) return;
-    if (format.codec === 2 && (count !== format.rate / 100 || payload.byteLength !== 24 + count * 8)) return;
-    if (format.codec === 1 && (count !== 960 || payload.byteLength < 25 || payload.byteLength > 1299)) return;
+    if (format.codec === 2 && (![format.rate / 100, Math.floor(format.rate / 200)].includes(count) || payload.byteLength !== 24 + count * 8)) return;
+    if (format.codec === 1 && (![240, 960].includes(count) || payload.byteLength < 25 || payload.byteLength > 1299)) return;
     const now = performance.now();
     const mediaTime = Number(timestamp) * 1000 / format.rate;
     if (view.getUint8(3) || (expected !== null && timestamp !== expected)) flush();
     if (arrival) {
         jitter += (Math.abs(now - arrival.wall - (mediaTime - arrival.media)) - jitter) / 16;
-        const adaptive = Math.max(40, Math.min(200, 40 + 4 * jitter));
+        const adaptive = Math.max(12, Math.min(160, Math.max(12, count * 1500 / format.rate) + 4 * jitter));
         if (adaptive > target) target = adaptive;
         else if (now > stableAt) target = Math.max(adaptive, target - (now - arrival.wall) * .005);
     }
     arrival = {wall:now, media:mediaTime};
     expected = timestamp + BigInt(count);
     if (format.codec === 1) {
-        decoder?.push(new Uint8Array(payload, 24), Math.round(mediaTime * 1000));
+        decoder?.push(new Uint8Array(payload, 24), Math.round(mediaTime * 1000), Math.round(count * 1e6 / format.rate));
         return;
     }
     const buffer = context.createBuffer(2, count, format.rate);
@@ -184,7 +184,7 @@ async function start() {
     request = controller;
     try {
         if (!context) {
-            context = new AudioContext();
+            context = new AudioContext({latencyHint: 'interactive'});
             gain = context.createGain();
             gain.gain.value = Number(volume.value);
             gain.connect(context.destination);
@@ -196,7 +196,7 @@ async function start() {
         const data = await response.json();
         if (request !== controller) return;
         if (!response.ok) throw new Error(data.error);
-        const ws = new WebSocket('wss://' + location.host + '/ws', 'ral.v1');
+        const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/ws', 'ral.v1');
         socket = ws;
         ws.binaryType = 'arraybuffer';
         ws.onopen = () => {

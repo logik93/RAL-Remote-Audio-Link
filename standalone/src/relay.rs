@@ -153,8 +153,12 @@ impl Stream {
             return None;
         }
         match self.codec {
-            1 if frames == 960 && (25..=1299).contains(&b.len()) => (),
-            2 if frames == self.rate / 100 && b.len() == 24 + 8 * frames as usize => (),
+            1 if matches!(frames, 240 | 960) && (25..=1299).contains(&b.len()) => (),
+            2 if (frames == self.rate / 100 || frames == self.rate / 200)
+                && b.len() == 24 + 8 * frames as usize =>
+            {
+                ()
+            }
             _ => return None,
         }
         self.sample = sample.checked_add(frames)?;
@@ -182,7 +186,7 @@ async fn run(app: Shared, mut socket: WebSocket) -> Option<()> {
         ..
     } = access;
     let (_peer, mut rx, format) = join(app.clone(), access)?;
-    send(&mut socket, text(json!({"type":"ready"}))).await?;
+    send(&mut socket, text(json!({"type":"ready","packet_ms":5}))).await?;
     if let Some(f) = format {
         send(&mut socket, f).await?
     }
@@ -217,7 +221,7 @@ async fn run(app: Shared, mut socket: WebSocket) -> Option<()> {
                 last = Instant::now();
                 if window.elapsed() >= Duration::from_secs(1) { window=last; hits=0 }
                 hits+=1;
-                if hits>130 { return None }
+                if hits>260 { return None }
                 match incoming?.ok()? {
                     Message::Text(t) if t.len()<=4096 => {
                         let d:Value=serde_json::from_str(&t).ok()?;

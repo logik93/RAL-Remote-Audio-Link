@@ -1,3 +1,5 @@
+# TLS is enabled by default. Use ral.local.toml for trusted HTTP.
+tls = true
 # Public hostname without https:// or a path
 domain = "audio.example.com"
 listen = "0.0.0.0:443"

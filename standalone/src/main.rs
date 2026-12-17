@@ -29,11 +29,43 @@ struct Config {
     domain: String,
     listen: SocketAddr,
     public_port: u16,
+    #[serde(default = "tls_default")]
+    tls: bool,
+    #[serde(default)]
     certificate: String,
+    #[serde(default)]
     private_key: String,
     database: String,
     listeners: u32,
     open_registration: bool,
+}
+fn tls_default() -> bool {
+    true
+}
+
+fn local_address(ip: std::net::IpAddr) -> bool {
+    matches!(ip, std::net::IpAddr::V4(v) if v.is_private() || v.is_loopback())
+}
+
+impl Config {
+    fn origin(&self) -> anyhow::Result<String> {
+        let (scheme, port) = if self.tls {
+            ("https", 443)
+        } else {
+            ensure!(
+                local_address(self.listen.ip())
+                    && self.domain == self.listen.ip().to_string()
+                    && self.listen.port() == self.public_port,
+                "HTTP requires a matching loopback or private IPv4 address and port"
+            );
+            ("http", 80)
+        };
+        let mut origin = format!("{scheme}://{}", self.domain);
+        if self.public_port != port {
+            origin.push_str(&format!(":{}", self.public_port));
+        }
+        Ok(origin)
+    }
 }
 struct App {
     config: Config,
@@ -85,7 +117,16 @@ async fn guard(State(app): State<Shared>, req: Request, next: Next) -> Response 
         .authority()
         .map(|a| a.as_str())
         .unwrap_or_else(|| header(req.headers(), "host"));
-    if host != &app.origin[8..]
+    if !app.config.tls
+        && !req
+            .extensions()
+            .get::<ConnectInfo<SocketAddr>>()
+            .is_some_and(|peer| local_address(peer.0.ip()))
+    {
+        return denied();
+    }
+    let authority = app.origin.split_once("://").unwrap().1;
+    if host != authority
         || (!origin.is_empty() && origin != app.origin)
         || (req.method() == "POST"
             && !req.uri().path().starts_with("/api/")
@@ -97,14 +138,15 @@ async fn guard(State(app): State<Shared>, req: Request, next: Next) -> Response 
         Ok(r) => r,
         Err(_) => return StatusCode::REQUEST_TIMEOUT.into_response(),
     };
+    let ws = if app.config.tls { "wss" } else { "ws" };
+    let policy = format!(
+        "default-src 'self'; connect-src 'self' {ws}://{authority}; script-src 'self' 'wasm-unsafe-eval'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'"
+    );
     for (k, v) in [
         ("cache-control", "no-store"),
         ("referrer-policy", "same-origin"),
         ("x-content-type-options", "nosniff"),
-        (
-            "content-security-policy",
-            "default-src 'self'; connect-src 'self' wss:; script-src 'self' 'wasm-unsafe-eval'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
-        ),
+        ("content-security-policy", policy.as_str()),
     ] {
         res.headers_mut().insert(k, v.parse().unwrap());
     }
@@ -119,11 +161,16 @@ async fn main() -> anyhow::Result<()> {
         println!("Edit ral.toml and restart the server.");
         return Ok(());
     }
-    let path = std::path::Path::new(&arg)
-        .canonicalize()
-        .context("Configuration not found. Run ral-server --init")?;
-    let config: Config = toml::from_str(&std::fs::read_to_string(&path)?)?;
-    std::env::set_current_dir(path.parent().unwrap())?;
+    let config: Config = if arg == "--local" {
+        toml::from_str(include_str!("../ral.local.toml"))?
+    } else {
+        let path = std::path::Path::new(&arg)
+            .canonicalize()
+            .context("Configuration not found. Run ral-server --init")?;
+        let config: Config = toml::from_str(&std::fs::read_to_string(&path)?)?;
+        std::env::set_current_dir(path.parent().unwrap())?;
+        config
+    };
     ensure!(
         !config.domain.is_empty()
             && config
@@ -135,14 +182,20 @@ async fn main() -> anyhow::Result<()> {
             && (1..=100).contains(&config.listeners),
         "Check domain, ports and listener limit"
     );
-    let mut origin = format!("https://{}", config.domain);
-    if config.public_port != 443 {
-        origin.push_str(&format!(":{}", config.public_port))
-    }
+    let origin = config.origin()?;
     let addr = config.listen;
-    let tls = RustlsConfig::from_pem_file(&config.certificate, &config.private_key)
-        .await
-        .context("Check the TLS certificate and PEM key")?;
+    let tls = if config.tls {
+        Some(
+            RustlsConfig::from_pem_file(&config.certificate, &config.private_key)
+                .await
+                .context("Check the TLS certificate and PEM key")?,
+        )
+    } else {
+        eprintln!(
+            "WARNING: HTTP/WS sends passwords, tokens and audio without encryption. Never forward this port."
+        );
+        None
+    };
     let app = Arc::new(App {
         config,
         origin,
@@ -176,8 +229,34 @@ async fn main() -> anyhow::Result<()> {
         .layer(DefaultBodyLimit::max(8192))
         .layer(middleware::from_fn_with_state(app.clone(), guard))
         .with_state(app);
-    axum_server::from_tcp_rustls(listener, tls)?
-        .serve(router.into_make_service_with_connect_info::<SocketAddr>())
-        .await?;
+    let no_delay = axum_server::accept::NoDelayAcceptor;
+    let service = router.into_make_service_with_connect_info::<SocketAddr>();
+    if let Some(tls) = tls {
+        axum_server::from_tcp(listener)?
+            .acceptor(axum_server::tls_rustls::RustlsAcceptor::new(tls).acceptor(no_delay))
+            .serve(service)
+            .await?;
+    } else {
+        axum_server::from_tcp(listener)?
+            .acceptor(no_delay)
+            .serve(service)
+            .await?;
+    }
     Ok(())
+}
+
+#[test]
+fn http_is_explicit_and_private() {
+    let mut config: Config = toml::from_str(include_str!("../ral.local.toml")).unwrap();
+    assert_eq!(config.origin().unwrap(), "http://127.0.0.1:8080");
+    for host in ["0.0.0.0", "203.0.113.1", "192.168.1.20"] {
+        config.domain = host.into();
+        config.listen = format!("{host}:8080").parse().unwrap();
+        assert_eq!(config.origin().is_ok(), host == "192.168.1.20");
+    }
+    config.domain = "other.example".into();
+    assert!(config.origin().is_err());
+    let old: Config =
+        toml::from_str(&include_str!("../ral.example.toml").replace("tls = true", "")).unwrap();
+    assert!(old.tls);
 }

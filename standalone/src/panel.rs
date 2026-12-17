@@ -10,14 +10,16 @@ fn page(body: Markup) -> Response {
     Html(html!{(DOCTYPE) html lang="en"{head{meta charset="utf-8";meta name="author" content="wavelogik";meta name="viewport" content="width=device-width, initial-scale=1";title{"RAL · Remote Audio Link"} link rel="stylesheet" href="/style.css";}body{main{
 header{a.brand href="/"{"RAL" span{"Remote Audio Link"} small{"wavelogik"}}}
 (body)
-a.detail href="https://github.com/logik93/RAL-Remote-Audio-Link-/tree/v1.0"{"Source code · AGPLv3"}
+a.detail href="https://github.com/logik93/RAL-Remote-Audio-Link-/tree/v1.1"{"Source code · AGPLv3"}
 }}}}.into_string()).into_response()
 }
-fn home(cookie: &str) -> Response {
+fn home(cookie: &str, tls: bool) -> Response {
+    let prefix = if tls { "__Host-ral" } else { "ral_local" };
+    let secure = if tls { " Secure;" } else { "" };
     let mut r = Redirect::to("/").into_response();
     r.headers_mut().insert(
         "set-cookie",
-        format!("__Host-ral={cookie}; Secure; HttpOnly; SameSite=Strict; Path=/; Max-Age=43200")
+        format!("{prefix}={cookie};{secure} HttpOnly; SameSite=Strict; Path=/; Max-Age=43200")
             .parse()
             .unwrap(),
     );
@@ -73,7 +75,13 @@ fn dispatch(
     let field = |key: &str| form.get(key).map(String::as_str).unwrap_or("");
     let cookie = header(h, "cookie")
         .split(';')
-        .find_map(|s| s.trim().strip_prefix("__Host-ral="))
+        .find_map(|s| {
+            s.trim().strip_prefix(if app.config.tls {
+                "__Host-ral="
+            } else {
+                "ral_local="
+            })
+        })
         .unwrap_or("");
     let user = c
         .query_row(
@@ -227,7 +235,7 @@ fn dispatch(
             "INSERT INTO logins VALUES(?,?,?)",
             params![digest(&sid), uid, now() + 43200],
         )?;
-        return Ok(home(&sid));
+        return Ok(home(&sid, app.config.tls));
     }
     let Some(uid) = user else {
         if path != "/" || post {
@@ -266,7 +274,7 @@ fn dispatch(
         match route {
             ["logout"] => {
                 c.execute("DELETE FROM logins WHERE digest=?", [digest(cookie)])?;
-                return Ok(home(""));
+                return Ok(home("", app.config.tls));
             }
             ["sessions"] if valid(name) => {
                 create(uid, name, hash, expiry)?;

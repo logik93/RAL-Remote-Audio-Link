@@ -96,7 +96,7 @@ final class Relay implements MessageComponentInterface, WsServerInterface
         $peer->ticket = $access;
         if ($role==='publish') $this->publishers[$id] = $peer;
         else $this->listeners[$id][$peer->socket->resourceId] = $peer;
-        $this->send($peer->socket,['type'=>'ready']);
+        $this->send($peer->socket,['type'=>'ready','packet_ms'=>5]);
         $format = $this->publishers[$id]->format ?? null;
         if ($role==='listen' && $format) $this->send($peer->socket,$format);
         $this->presence($id);
@@ -137,7 +137,7 @@ final class Relay implements MessageComponentInterface, WsServerInterface
         if ($size > ($binary ? 16384 : 4096)) { $socket->close(1009); return; }
         $now = microtime(true);
         if ($now-$peer->window>=1) { $peer->window = $now; $peer->messages = 0; }
-        if (++$peer->messages > ($peer->ticket ? 130 : 4)) { $socket->close(1008); return; }
+        if (++$peer->messages > ($peer->ticket ? 260 : 4)) { $socket->close(1008); return; }
         $payload = $message->getPayload();
         if (!$binary) {
             $data = json_decode($payload,true,8);
@@ -160,8 +160,8 @@ final class Relay implements MessageComponentInterface, WsServerInterface
             || $h['sample']<$peer->nextSample || (!$h['flags'] && $h['sample']!==$peer->nextSample)
             || $h['sample']>PHP_INT_MAX-2000 || $h['rate']!==$peer->format['rate']
             || $h['channels']!==2 || $h['codec']!==$peer->format['codec']
-            || ($h['codec']===2 && ($h['frames']!==intdiv($h['rate'],100) || $size!==24+8*$h['frames']))
-            || ($h['codec']===1 && ($h['frames']!==960 || $size<25 || $size>1299))) { $socket->close(1002); return; }
+            || ($h['codec']===2 && (!in_array($h['frames'],[intdiv($h['rate'],100),intdiv($h['rate'],200)],true) || $size!==24+8*$h['frames']))
+            || ($h['codec']===1 && (!in_array($h['frames'],[240,960],true) || $size<25 || $size>1299))) { $socket->close(1002); return; }
         $peer->seq = ($peer->seq+1)&0xffffffff;
         $peer->nextSample = $h['sample']+$h['frames'];
         $frame = new Frame($payload,true,Frame::OP_BINARY);

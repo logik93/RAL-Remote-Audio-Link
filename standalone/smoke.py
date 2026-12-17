@@ -6,7 +6,9 @@ from websockets.sync.client import connect
 from websockets.exceptions import ConnectionClosed
 
 binary = Path(sys.argv[1]).resolve()
-origin = "https://localhost:18443"
+local = '--local' in sys.argv
+origin = "http://127.0.0.1:8080" if local else "https://localhost:18443"
+frames = 240 if local else 480
 images = Path("../docs/images")
 
 def test(code, browser, cert):
@@ -30,12 +32,12 @@ def test(code, browser, cert):
     data = ctx.request.post(origin+'/api/sessions',headers=headers,data={'name':'Neon Tides'}).json()
     assert ctx.request.post(origin+'/api/sessions/2/publish-ticket',headers=headers,data={}).ok
     def ws():
-        return connect('wss://localhost:18443/ws',origin=origin,subprotocols=['ral.v1'],
-                       ssl=ssl.create_default_context(cafile=str(cert)),proxy=None)
+        return connect(origin.replace('http','ws',1)+'/ws',origin=origin,subprotocols=['ral.v1'],
+                       ssl=None if local else ssl.create_default_context(cafile=str(cert)),proxy=None)
     with ws() as publisher:
         auth=json.dumps(dict(type="auth",role="publish",ticket=data['ticket']))
         publisher.send(auth)
-        assert json.loads(publisher.recv(timeout=4))['type']=='ready'
+        assert json.loads(publisher.recv(timeout=4)) == {'type':'ready','packet_ms':5}
         with ws() as replay:
             replay.send(auth)
             try:
@@ -46,11 +48,11 @@ def test(code, browser, cert):
         publisher.send(json.dumps(dict(type="format",codec=2,rate=48000,channels=2)))
         def audio():
             start=time.monotonic()
-            samples=b''.join(struct.pack('<ff',*[.04*math.sin(2*math.pi*i/120)]*2) for i in range(480))
+            samples=b''.join(struct.pack('<ff',*[.04*math.sin(2*math.pi*i/120)]*2) for i in range(frames))
             try:
-                for i in range(1600):
-                    publisher.send(struct.pack('>HBBIQIBBH',0x5241,1,int(i==0),i,480*i,48000,2,2,480)+samples)
-                    time.sleep(max(0,start+(i+1)*.01-time.monotonic()))
+                for i in range(3200):
+                    publisher.send(struct.pack('>HBBIQIBBH',0x5241,1,int(i==0),i,frames*i,48000,2,2,frames)+samples)
+                    time.sleep(max(0,start+(i+1)*frames/48000-time.monotonic()))
             except ConnectionClosed:
                 pass
         thread=threading.Thread(target=audio,daemon=True)
@@ -61,6 +63,7 @@ def test(code, browser, cert):
         player.click('#play')
         player.wait_for_selector('#status:text("Live")',timeout=6000)
         player.wait_for_timeout(2400)
+        print(origin, player.inner_text('#buffer'))
         page.goto(origin)
         assert "1 online" in page.inner_text('body')
         if '--screenshots' in sys.argv:
@@ -72,16 +75,17 @@ def test(code, browser, cert):
         thread.join(5)
         assert not thread.is_alive()
         assert ctx.request.post(origin+'/api/sessions',headers=headers,data={'name':'test'}).status==401
-        print("TLS, account, CSRF, password, publisher, replay rejection, late PCM playback and revocation OK")
+        print("Account, CSRF, password, publisher, replay rejection, late PCM playback and revocation OK")
 
 with tempfile.TemporaryDirectory() as tmp:
     path=Path(tmp)
-    subprocess.run([binary,'--init'],cwd=tmp,check=True)
-    file=path/'ral.toml'
-    file.write_text(file.read_text(encoding='utf8').replace('audio.example.com','localhost').replace('0.0.0.0','127.0.0.1').replace('443','18443'),encoding='utf8')
-    assert subprocess.run([binary],cwd=tmp,capture_output=True).returncode!=0
-    subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout','privkey.pem','-out','fullchain.pem','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost'],cwd=tmp,check=True,capture_output=True)
-    proc=subprocess.Popen([binary],cwd=tmp,stdout=subprocess.PIPE,text=True)
+    if not local:
+        subprocess.run([binary,'--init'],cwd=tmp,check=True)
+        file=path/'ral.toml'
+        file.write_text(file.read_text(encoding='utf8').replace('audio.example.com','localhost').replace('0.0.0.0','127.0.0.1').replace('443','18443'),encoding='utf8')
+        assert subprocess.run([binary],cwd=tmp,capture_output=True).returncode!=0
+        subprocess.run(['openssl','req','-x509','-newkey','rsa:2048','-nodes','-days','1','-keyout','privkey.pem','-out','fullchain.pem','-subj','/CN=localhost','-addext','subjectAltName=DNS:localhost'],cwd=tmp,check=True,capture_output=True)
+    proc=subprocess.Popen([binary,"--local"] if local else [binary],cwd=tmp,stdout=subprocess.PIPE,text=True)
     try:
         print(proc.stdout.readline())
         code=proc.stdout.readline().strip().split()[-1]

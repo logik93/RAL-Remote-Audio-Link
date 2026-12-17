@@ -1,0 +1,9 @@
+# HTTP is unencrypted. Use only on this computer or a trusted private network.
+# For LAN use, replace both 127.0.0.1 addresses with the same private IPv4.
+tls = false
+domain = "127.0.0.1"
+listen = "127.0.0.1:8080"
+public_port = 8080
+database = "ral-local.sqlite"
+listeners = 20
+open_registration = false
