@@ -1,4 +1,5 @@
 #include "Stream.hpp"
+#include "Origin.hpp"
 #include <ixwebsocket/IXHttpClient.h>
 #include <ixwebsocket/IXNetSystem.h>
 #include <nlohmann/json.hpp>
@@ -127,7 +128,7 @@ namespace {
 using Json = nlohmann::json;
 
 struct Connection {
-    std::atomic<bool> ready{false}, closed{false};
+    std::atomic<bool> ready{false}, shortPackets{false}, closed{false};
     std::atomic<int> listeners{0}, rtt{-1};
     std::atomic<int64_t> pingAt{0};
 };
@@ -135,17 +136,6 @@ struct Connection {
 int64_t millis() {
     return std::chrono::duration_cast<std::chrono::milliseconds>(
         std::chrono::steady_clock::now().time_since_epoch()).count();
-}
-
-bool tokenValid(const std::string& token) {
-    return token.size() == 43 &&
-        token.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789-_") == std::string::npos;
-}
-
-bool originValid(const std::string& origin) {
-    return origin.starts_with("https://") && origin.size() > 8 &&
-        origin.find_first_not_of("abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789.-:", 8)
-            == std::string::npos;
 }
 
 Json post(ix::HttpClient& client, const Settings& settings, const std::string& path, const Json& body) {
@@ -169,16 +159,16 @@ public:
     explicit PacketEncoder(Quality quality)
         : opus_(quality != Quality::pcm), bitrate_(static_cast<int>(quality) * 1000) {}
 
-    bool reset(uint32_t inputRate) {
+    bool reset(uint32_t inputRate, bool shortPackets) {
         rate = opus_ ? 48000 : inputRate;
-        frames_ = rate / (opus_ ? 50 : 100);
+        frames_ = rate / (shortPackets ? 200 : (opus_ ? 50 : 100));
         filled_ = sequence_ = 0;
         timestamp_ = 0;
         encoder_.reset();
         src_.reset();
         if (!opus_) return true;
         int error = OPUS_OK;
-        encoder_.reset(opus_encoder_create(48000, 2, OPUS_APPLICATION_AUDIO, &error));
+        encoder_.reset(opus_encoder_create(48000, 2, shortPackets ? OPUS_APPLICATION_RESTRICTED_LOWDELAY : OPUS_APPLICATION_AUDIO, &error));
         if (error != OPUS_OK || !encoder_) return false;
         if (opus_encoder_ctl(encoder_.get(), OPUS_SET_BITRATE(bitrate_)) != OPUS_OK) return false;
         if (inputRate != 48000) {
@@ -245,8 +235,8 @@ private:
             for (unsigned i = 0; i < frames_ * 2; ++i)
                 appendBytes(packet_, std::bit_cast<uint32_t>(frame_[i]), 4, true);
         }
-        // Keep the transport backlog below roughly 150 ms.
-        const auto limit = (opus_ ? 7 : 15) * packet_.size();
+        // Limit the transport queue to roughly 60 ms for either packet duration.
+        const auto limit = (rate * 60 / 1000 / frames_) * packet_.size();
         return socket.bufferedAmount() < limit && socket.sendBinary(packet_).success;
     }
 
@@ -282,7 +272,7 @@ void Stream::run() {
             if (handled != revision && status().phase == Status::connecting) {
                 Status error;
                 error.phase = Status::error;
-                error.detail = "Enter an HTTPS server address.";
+                error.detail = "Enter a server address.";
                 publish(revision, error);
             }
             handled = revision;
@@ -295,7 +285,7 @@ void Stream::run() {
         if (!originValid(config.origin) || config.ca == "NONE"
             || !tokenValid(config.ticket.empty() ? config.token : config.ticket)) {
             state.phase = Status::error;
-            state.detail = "Check the HTTPS address and token.";
+            state.detail = "Check address and token. HTTP requires a private IP.";
             publish(revision, state);
             continue;
         }
@@ -335,7 +325,7 @@ void Stream::run() {
                 ix::WebSocket socket;
                 socket.setTLSOptions(tls);
                 socket.setExtraHeaders({{"Origin", config.origin}});
-                socket.setUrl("wss://" + config.origin.substr(8) + "/ws");
+                socket.setUrl("ws" + config.origin.substr(4) + "/ws");
                 socket.addSubProtocol("ral.v1");
                 socket.disablePerMessageDeflate();
                 socket.disableAutomaticReconnection();
@@ -348,7 +338,10 @@ void Stream::run() {
                         const auto data = Json::parse(message->str, nullptr, false);
                         if (!data.is_object() || !data.contains("type") || !data["type"].is_string()) return;
                         const auto type = data["type"].get<std::string>();
-                        if (type == "ready") connection.ready.store(true);
+                        if (type == "ready") {
+                            connection.shortPackets.store(data.contains("packet_ms") && data["packet_ms"] == 5);
+                            connection.ready.store(true);
+                        }
                         if (type == "status" && data.contains("listeners") && data["listeners"].is_number_integer())
                             connection.listeners.store(std::clamp(data["listeners"].get<int>(), 0, 100));
                         if (type == "pong" && data.contains("id") && data["id"].is_number_integer()
@@ -394,7 +387,7 @@ void Stream::run() {
                     if (ahead < 0x80000000u && ahead > block.rate * 60 / 1000) continue;
                     if (epoch == 0 || generation != block.generation || expected != block.first) {
                         generation = block.generation;
-                        if (!encoder.reset(block.rate)) break;
+                        if (!encoder.reset(block.rate, connection.shortPackets.load())) break;
                         if (!socket.sendText(Json{{"type","format"},{"epoch",++epoch},{"codec",encoder.codec()},
                             {"rate",encoder.rate},{"channels",2}}.dump()).success) break;
                     }

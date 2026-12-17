@@ -1,4 +1,6 @@
 #include "Stream.hpp"
+#include "Credentials.hpp"
+#include "Origin.hpp"
 #include <juce_audio_processors/juce_audio_processors.h>
 #include <cstdlib>
 
@@ -57,7 +59,7 @@ public:
 
     ral::Status streamStatus() {
         auto status = stream_.status();
-        if (status.session != 0) {
+        if (status.session != 0 && status.phase != ral::Status::stopped) {
             std::lock_guard lock(settingsLock_);
             settings_.session = status.session;
         }
@@ -108,13 +110,27 @@ private:
 class Editor final : public juce::AudioProcessorEditor, private juce::Timer {
 public:
     explicit Editor(Insert& insert) : AudioProcessorEditor(insert), insert_(insert) {
-        const auto config = insert_.settings();
+        // Preferences and the OS vault are accessed on the editor thread only.
+        auto config = insert_.settings();
+        if (auto last = juce::XmlDocument::parse(preferences()); last && last->hasTagName("RALDefaults")) {
+            const auto saved = last->getStringAttribute("origin").toStdString();
+            if (config.origin.empty() && config.name.empty() && !config.session) {
+                config.origin = saved;
+                config.name = last->getStringAttribute("name").toStdString();
+                const int quality = last->getIntAttribute("quality", 192);
+                config.quality = static_cast<ral::Quality>(
+                    quality == 0 || quality == 128 || quality == 256 ? quality : 192);
+            }
+            if (saved == config.origin && config.token.empty() && ral::originValid(saved))
+                config.token = ral::loadToken(saved);
+            insert_.updateSettings(config, false);
+        }
         setOpaque(true);
         setResizable(true, true);
         setResizeLimits(460, 416, 740, 530);
         setSize(510, 430);
 
-        setupField(origin_, originLabel_, "HTTPS server", "https://audio.example.org", config.origin);
+        setupField(origin_, originLabel_, "Server URL", "https://audio.example.org", config.origin);
         setupField(token_, tokenLabel_, "API token", "Paste a token from the RAL panel", config.token);
         token_.setPasswordCharacter(juce::juce_wchar(0x2022));
         setupField(name_, nameLabel_, "Session name", "Studio session", config.name);
@@ -139,14 +155,28 @@ public:
         addAndMakeVisible(copy_);
         copy_.setEnabled(false);
 
-        const auto save = [this] { insert_.updateSettings(readSettings(), false); };
-        origin_.onTextChange = save;
-        token_.onTextChange = save;
+        const auto save = [this] {
+            insert_.updateSettings(readSettings(), false);
+            pending_ = 15;
+        };
+        origin_.onTextChange = [this, save] {
+            if (readSettings().origin != insert_.settings().origin) {
+                // A credential must never follow an edit to another server.
+                token_.setText({}, false);
+                tokenEdited_ = false;
+                vaultWarning_ = false;
+            }
+            save();
+        };
+        token_.onTextChange = [this, save] { tokenEdited_ = true; save(); };
         name_.onTextChange = save;
         quality_.onChange = save;
         start_.onClick = [this] {
             if (active_) insert_.stop();
-            else insert_.updateSettings(readSettings(), true);
+            else {
+                remember();
+                insert_.updateSettings(readSettings(), true);
+            }
             timerCallback();
         };
         copy_.onClick = [this] {
@@ -155,6 +185,11 @@ public:
         };
         startTimerHz(20);
         timerCallback();
+    }
+
+    ~Editor() override {
+        stopTimer();
+        if (pending_) remember();
     }
 
     void paint(juce::Graphics& g) override {
@@ -200,11 +235,36 @@ public:
     }
 
 private:
+    static juce::File preferences() {
+        return juce::File::getSpecialLocation(juce::File::userApplicationDataDirectory)
+            .getChildFile("wavelogik/RAL/last.xml");
+    }
+
+    void remember() {
+        pending_ = 0;
+        const auto config = readSettings();
+        if (!ral::originValid(config.origin)) return;
+        juce::XmlElement xml("RALDefaults");
+        xml.setAttribute("origin", juce::String(config.origin));
+        xml.setAttribute("name", juce::String(config.name));
+        xml.setAttribute("quality", static_cast<int>(config.quality));
+        const auto file = preferences();
+        const bool saved = file.getParentDirectory().createDirectory().wasOk() && xml.writeTo(file);
+        if (tokenEdited_ && (config.token.empty() || ral::tokenValid(config.token))) {
+            vaultWarning_ = !ral::saveToken(config.origin, config.token);
+            tokenEdited_ = false;
+        }
+        tokenLabel_.setText(!saved ? "API token / Preferences unavailable" :
+            vaultWarning_ ? "API token / Vault unavailable, change not saved" : "API token",
+            juce::dontSendNotification);
+    }
+
     ral::Settings readSettings() const {
         auto result = insert_.settings();
         auto origin = origin_.getText().trim();
         if (origin.endsWithChar('/')) origin = origin.dropLastCharacters(1);
-        if (origin.endsWith(":443")) origin = origin.dropLastCharacters(4);
+        if (origin.startsWith("https://") && origin.endsWith(":443")) origin = origin.dropLastCharacters(4);
+        if (origin.startsWith("http://") && origin.endsWith(":80")) origin = origin.dropLastCharacters(3);
         result.origin = origin.toStdString();
         result.token = token_.getText().trim().toStdString();
         result.name = name_.getText().trim().toStdString();
@@ -237,6 +297,7 @@ private:
     }
 
     void timerCallback() override {
+        if (pending_ && --pending_ == 0) remember();
         const auto state = insert_.streamStatus();
         using Phase = ral::Status;
         active_ = state.phase == Phase::connecting || state.phase == Phase::live || state.phase == Phase::retrying;
@@ -267,6 +328,8 @@ private:
     juce::TextEditor origin_, token_, name_;
     juce::ComboBox quality_;
     juce::TextButton start_{"Start streaming"}, copy_{"Copy listener link"};
+    int pending_ = 0;
+    bool tokenEdited_ = false, vaultWarning_ = false;
     bool active_ = false;
     float meter_ = 0.0f;
 };

@@ -1,10 +1,18 @@
 #include "Stream.hpp"
+#include "Origin.hpp"
 #include <chrono>
 #include <cmath>
 #include <numbers>
 
 int main(int argc, char** argv) {
     if (argc == 1) {
+        for (auto good : {"https://studio.example.com", "http://127.0.0.1:8080", "http://10.1.1.1",
+                          "http://172.31.0.1", "http://192.168.10.2"})
+            if (!ral::originValid(good)) return 8;
+        for (auto bad : {"http://example.org", "http://10.example.com", "http://172.32.0.1",
+                         "http://8.8.8.8", "http://010.1.1.1", "http://127.0.0.1:1@host",
+                         "http://127.0.0.1:65536", "http://127.0.0.1/path"})
+            if (ral::originValid(bad)) return 9;
         ral::Queue queue;
         ral::Block block, read;
         for (unsigned round = 0; round < 4; ++round) {
@@ -26,11 +34,11 @@ int main(int argc, char** argv) {
     if (argc < 4 || argc > 5)
         return 5;
     const std::string url(argv[1]);
-    if (!url.starts_with("wss://") || !url.ends_with("/ws"))
+    if ((!url.starts_with("wss://") && !url.starts_with("ws://")) || !url.ends_with("/ws"))
         return 6;
     ral::Stream stream;
     ral::Settings settings;
-    settings.origin = "https://" + url.substr(6, url.size() - 9);
+    settings.origin = "http" + url.substr(2, url.size() - 5);
     settings.ca = argv[3];
     settings.quality = argc == 5 && std::string_view(argv[4]) == "opus"
         ? ral::Quality::opus192 : ral::Quality::pcm;
