@@ -191,7 +191,7 @@ async function start() {
         }
         await context.resume();
         const response = await fetch(form.action, {
-            method: 'POST', body: new FormData(form), signal: controller.signal,
+            method: 'POST', body: new URLSearchParams(new FormData(form)), signal: controller.signal,
         });
         const data = await response.json();
         if (request !== controller) return;

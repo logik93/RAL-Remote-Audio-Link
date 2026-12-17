@@ -4,3 +4,7 @@ __pycache__/
 /server/var/
 /server/node_modules/
 /server/public/opus-decoder.min.js
+/standalone/target/
+/standalone/ral.toml
+/standalone/*.pem
+/standalone/*.sqlite*

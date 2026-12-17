@@ -1,0 +1,39 @@
+name: RAL Server
+on:
+  push:
+    paths: ['standalone/**', 'server/public/**', 'server/src/schema.sql', '.github/workflows/server.yml']
+    tags: ['server-*']
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {os: ubuntu-22.04, platform: linux-x64}
+          - {os: windows-2022, platform: windows-x64, ext: .exe}
+          - {os: macos-15, platform: macos-arm64}
+          - {os: macos-15-intel, platform: macos-x64}
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci --prefix server && npm run build --prefix server
+      - run: rustup toolchain install 1.94.0 --profile minimal
+      - run: cargo +1.94.0 build --manifest-path standalone/Cargo.toml --release --locked
+      - shell: bash
+        run: |
+          binary=./standalone/target/release/ral-server${{ matrix.ext }}
+          "$binary" --init
+          test -s ral.toml
+          if "$binary" --init; then exit 1; fi
+          if "$binary"; then exit 1; fi
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ral-server-${{ matrix.platform }}
+          path: standalone/target/release/ral-server${{ matrix.ext }}
+          if-no-files-found: error
