@@ -1,0 +1,98 @@
+name: RAL distribution
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      screenshot_run:
+        description: Build RAL run ID to refresh the editor screenshot on master
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  screenshot:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Check the source revision
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RUN: ${{ inputs.screenshot_run }}
+        run: |
+          [[ "$RUN" =~ ^[0-9]+$ ]]
+          sha=$(gh run view "$RUN" --json headSha,workflowName,headBranch --jq 'select(.workflowName=="Build RAL" and .headBranch=="master") | .headSha')
+          test -n "$sha"
+          git merge-base --is-ancestor "$sha" HEAD
+          git diff --quiet "$sha" HEAD -- plugin CMakeLists.txt tests/insert.cpp
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ inputs.screenshot_run }}
+          name: release-linux-x64
+          path: capture
+      - run: |
+          cp capture/plugin.png docs/images/plugin.png
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add docs/images/plugin.png
+          git diff --cached --quiet || git commit -m "Refresh the editor screenshot from the tested Linux build"
+          git push origin HEAD:master
+  distribution:
+    if: github.event_name == 'push'
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Match successful master builds to the tagged sources
+        id: builds
+        run: |
+          set -euo pipefail
+          match_build() {
+            local workflow=$1
+            shift
+            for run in $(gh run list -w "$workflow.yml" -b master --status success --limit 25 --json databaseId,headSha --jq '.[]|[.databaseId,.headSha]|join(":")'); do
+              sha=${run#*:}
+              if git merge-base --is-ancestor "$sha" HEAD && git diff --quiet "$sha" HEAD -- "$@"; then
+                echo "$workflow=${run%:*}" >> "$GITHUB_OUTPUT"
+                return
+              fi
+            done
+            echo "No matching successful $workflow build on master"
+            exit 1
+          }
+          match_build build plugin CMakeLists.txt scripts/package-release.py tests/*.cpp
+          match_build server standalone/src standalone/Cargo.toml standalone/Cargo.lock standalone/ral.example.toml server
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.builds.outputs.build }}
+          pattern: release-*
+          path: plugins
+          merge-multiple: true
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.builds.outputs.server }}
+          pattern: ral-server-*
+          path: native
+      - name: Collect corresponding source and licenses
+        run: |
+          set -euo pipefail
+          mkdir source
+          git archive HEAD | tar -x -C source
+          npm ci --prefix source/server
+          npm run build --prefix source/server
+          cargo vendor --locked --manifest-path standalone/Cargo.toml source/vendor > /dev/null
+      - name: Assemble and verify the cross-platform ZIP
+        run: python scripts/distribution.py
+      - name: Stage for release verification
+        run: |
+          gh release create "$TAG" --verify-tag --draft --title "RAL $TAG · wavelogik" --notes-file docs/release.md RAL-*.zip
