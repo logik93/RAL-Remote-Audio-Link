@@ -1,4 +1,4 @@
-# Publiczny adres bez https:// i bez ścieżki
+# Public hostname without https:// or a path
 domain = "audio.example.com"
 listen = "0.0.0.0:443"
 public_port = 443
@@ -6,5 +6,5 @@ certificate = "fullchain.pem"
 private_key = "privkey.pem"
 database = "ral.sqlite"
 listeners = 20
-# Włącz wyłącznie, jeśli każdy internauta ma móc zostać nadawcą.
+# Enable only if anyone on the internet may register as a broadcaster.
 open_registration = false

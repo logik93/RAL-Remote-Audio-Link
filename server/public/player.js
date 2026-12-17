@@ -20,7 +20,7 @@ function flush() {
     expected = null;
     arrival = null;
     timeline = 0;
-    queueLabel.textContent = 'Bufor —';
+    queueLabel.textContent = 'Buffer —';
 }
 
 function disposeDecoder() {
@@ -29,7 +29,7 @@ function disposeDecoder() {
     decoder = null;
 }
 
-function stop(label = 'Wstrzymano') {
+function stop(label = 'Paused') {
     request?.abort();
     request = null;
     const previous = socket;
@@ -42,7 +42,7 @@ function stop(label = 'Wstrzymano') {
     jitter = 0;
     target = 60;
     latency.textContent = 'RTT —';
-    play.textContent = 'Odtwarzaj';
+    play.textContent = 'Play';
     status.textContent = label;
 }
 
@@ -70,8 +70,8 @@ function schedule(buffer) {
     source.onended = () => { scheduled.delete(source); source.disconnect(); };
     source.start(timeline);
     timeline += buffer.duration / speed;
-    queueLabel.textContent = 'Bufor ' + Math.round(queued) + ' ms';
-    status.textContent = 'Na żywo';
+    queueLabel.textContent = 'Buffer ' + Math.round(queued) + ' ms';
+    status.textContent = 'Live';
 }
 
 function loadWasm() {
@@ -79,7 +79,7 @@ function loadWasm() {
         const script = document.createElement('script');
         script.src = '/opus-decoder.min.js';
         script.onload = () => resolve(window['opus-decoder'].OpusDecoder);
-        script.onerror = () => { decoderLoad = null; reject(Error('Brak dekodera Opus.')); };
+        script.onerror = () => { decoderLoad = null; reject(Error('Opus decoder unavailable.')); };
         document.head.appendChild(script);
     });
     return decoderLoad;
@@ -90,7 +90,7 @@ async function setupCodec(config, forceWasm = false) {
     flush();
     format = config;
     const epoch = mediaEpoch;
-    quality.textContent = config.codec === 1 ? 'Opus · kompresja stratna' : 'Stereo PCM · bez kompresji';
+    quality.textContent = config.codec === 1 ? 'Opus · lossy' : 'Stereo PCM · uncompressed';
     if (config.codec === 2) return;
     const settings = {codec:'opus', sampleRate:48000, numberOfChannels:2};
     try {
@@ -136,7 +136,7 @@ async function setupCodec(config, forceWasm = false) {
             close() { wasm.free(); },
         };
     } catch (error) {
-        if (epoch === mediaEpoch) stop(error.message || 'Nie można uruchomić dekodera Opus.');
+        if (epoch === mediaEpoch) stop(error.message || 'Could not start the Opus decoder.');
     }
 }
 
@@ -177,9 +177,9 @@ function audio(payload) {
 }
 
 async function start() {
-    stop('Łączenie…');
+    stop('Connecting…');
     retry.disabled = false;
-    play.textContent = 'Pauza';
+    play.textContent = 'Pause';
     const controller = new AbortController();
     request = controller;
     try {
@@ -203,7 +203,7 @@ async function start() {
             if (socket !== ws) return;
             ws.send(JSON.stringify({type: 'auth', role: 'listen', ticket: data.ticket}));
         };
-        ws.onclose = () => { if (socket === ws) stop('Rozłączono'); };
+        ws.onclose = () => { if (socket === ws) stop('Disconnected'); };
         ws.onmessage = ({data: message}) => {
             if (socket !== ws) return;
             if (typeof message !== 'string') { audio(message); return; }
@@ -213,10 +213,10 @@ async function start() {
                 flush();
                 disposeDecoder();
                 format = null;
-                status.textContent = 'Oczekiwanie na nadawcę';
+                status.textContent = 'Waiting for the broadcaster';
             }
             if (control.type === 'ready') {
-                status.textContent = 'Połączono';
+                status.textContent = 'Connected';
                 heartbeat = setInterval(() => {
                     if (ws.readyState === WebSocket.OPEN)
                         ws.send(JSON.stringify({type: 'ping', id: Math.round(performance.now())}));
@@ -226,7 +226,7 @@ async function start() {
                 latency.textContent = 'RTT ' + Math.round(performance.now() - control.id) + ' ms';
         };
     } catch (error) {
-        if (request === controller) stop(error.message || 'Nie udało się połączyć');
+        if (request === controller) stop(error.message || 'Connection failed');
     }
 }
 

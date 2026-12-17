@@ -20,11 +20,11 @@ def test(code, browser, cert):
     page.click('button')
     page.fill('[name=name]', 'Mastering · Studio B')
     page.fill('[name=password]', 'secret')
-    page.click('button:text("Utwórz sesję")')
+    page.click('button:text("Create session")')
     private = page.locator('article a').first.get_attribute('href')
     assert ctx.request.post(private+'/ticket',headers={'Origin':origin},form={'password':'wrong'}).status == 403
     assert ctx.request.post(origin+'/tokens',headers={'Origin':'https://example.net'}).status == 403
-    page.click('button:text("Utwórz token")')
+    page.click('button:text("Create token")')
     token = page.locator('code').inner_text()
     headers = {'Authorization':'Bearer '+token}
     data = ctx.request.post(origin+'/api/sessions',headers=headers,data={'name':'Neon Tides'}).json()
@@ -59,7 +59,7 @@ def test(code, browser, cert):
         player.on('pageerror',lambda e: print(e))
         player.goto(data['link'])
         player.click('#play')
-        player.wait_for_selector('#status:text("Na żywo")',timeout=6000)
+        player.wait_for_selector('#status:text("Live")',timeout=6000)
         player.wait_for_timeout(2400)
         page.goto(origin)
         assert "1 online" in page.inner_text('body')
@@ -68,7 +68,7 @@ def test(code, browser, cert):
             page.screenshot(path=images/'server-panel.png',full_page=True)
             player.mouse.move(0,0)
             player.screenshot(path=images/'server-player.png',clip={'x':0,'y':0,'width':1120,'height':590})
-        page.click('button:text("Unieważnij")')
+        page.click('button:text("Revoke")')
         thread.join(5)
         assert not thread.is_alive()
         assert ctx.request.post(origin+'/api/sessions',headers=headers,data={'name':'test'}).status==401

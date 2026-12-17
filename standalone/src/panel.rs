@@ -7,10 +7,10 @@ use axum::{
 use maud::{DOCTYPE, Markup, html};
 use rusqlite::Result;
 fn page(body: Markup) -> Response {
-    Html(html!{(DOCTYPE) html lang="pl"{head{meta charset="utf-8";meta name="author" content="wavelogik";meta name="viewport" content="width=device-width, initial-scale=1";title{"RAL · Remote Audio Link"} link rel="stylesheet" href="/style.css";}body{main{
+    Html(html!{(DOCTYPE) html lang="en"{head{meta charset="utf-8";meta name="author" content="wavelogik";meta name="viewport" content="width=device-width, initial-scale=1";title{"RAL · Remote Audio Link"} link rel="stylesheet" href="/style.css";}body{main{
 header{a.brand href="/"{"RAL" span{"Remote Audio Link"} small{"wavelogik"}}}
 (body)
-a.detail href="https://github.com/logik93/RAL-Remote-Audio-Link-/tree/v1.0"{"Kod źródłowy · AGPLv3"}
+a.detail href="https://github.com/logik93/RAL-Remote-Audio-Link-/tree/v1.0"{"Source code · AGPLv3"}
 }}}}.into_string()).into_response()
 }
 fn home(cookie: &str) -> Response {
@@ -94,7 +94,7 @@ fn dispatch(
         if hits > max {
             return Ok(error(
                 StatusCode::TOO_MANY_REQUESTS,
-                "Spróbuj ponownie za minutę.",
+                "Try again in a minute.",
             ));
         }
         c.execute("DELETE FROM logins WHERE expires<=?", [now()])?;
@@ -104,7 +104,7 @@ fn dispatch(
     let password = field("password");
     let name = field("name").trim();
     let valid = |n: &str| !n.is_empty() && n.len() <= 100;
-    let invalid = || error(StatusCode::BAD_REQUEST, "Sprawdź dane formularza.");
+    let invalid = || error(StatusCode::BAD_REQUEST, "Check the form fields.");
     if password.len() > 72 {
         return Ok(invalid());
     }
@@ -172,7 +172,7 @@ fn dispatch(
         (post, route),
         (false, ["listen", _]) | (true, ["listen", _, "ticket"])
     ) {
-        let Some((id,n,hash,rev))=c.query_row("SELECT id,name,password_hash,revision FROM sessions WHERE slug=? AND closed_at IS NULL AND (expires_at IS NULL OR expires_at>?)",params![route[1],now()],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,i64>(3)?))).optional()? else{return Ok(error(StatusCode::NOT_FOUND,"Link nieaktywny."))};
+        let Some((id,n,hash,rev))=c.query_row("SELECT id,name,password_hash,revision FROM sessions WHERE slug=? AND closed_at IS NULL AND (expires_at IS NULL OR expires_at>?)",params![route[1],now()],|r|Ok((r.get::<_,i64>(0)?,r.get::<_,String>(1)?,r.get::<_,Option<String>>(2)?,r.get::<_,i64>(3)?))).optional()? else{return Ok(error(StatusCode::NOT_FOUND,"This link is inactive."))};
         if post {
             if hash.is_some_and(|s| !bcrypt::verify(password, &s).unwrap_or(false)) {
                 return Ok(denied());
@@ -181,12 +181,12 @@ fn dispatch(
         }
         return Ok(page(html! {
         script defer src="/player.js"{}
-        section.player{div.art{} div.content{p.eyebrow{"ODSŁUCH NA ŻYWO"} h1{(n)} p #status role="status"{"Gotowy do połączenia"}
+        section.player{div.art{} div.content{p.eyebrow{"LIVE AUDIO"} h1{(n)} p #status role="status"{"Ready to connect"}
         form #player method="post" action=(format!("{path}/ticket")){
-        @if hash.is_some(){label{"Hasło sesji" input name="password" type="password" required;}}
-        div.actions{button #play{"Odtwarzaj"}button.secondary #retry type="button" disabled{"Połącz ponownie"}}}
-        label.volume{"Głośność" input #volume type="range" min="0" max="1" value=".65" step=".01";}
-        p.detail{span #quality{"Stereo"} " · " span #latency{"RTT —"} " · " span #buffer{"Bufor —"}}}}
+        @if hash.is_some(){label{"Session password" input name="password" type="password" required;}}
+        div.actions{button #play{"Play"}button.secondary #retry type="button" disabled{"Reconnect"}}}
+        label.volume{"Volume" input #volume type="range" min="0" max="1" value=".65" step=".01";}
+        p.detail{span #quality{"Stereo"} " · " span #latency{"RTT —"} " · " span #buffer{"Buffer —"}}}}
         }));
     }
     let first = || {
@@ -235,13 +235,13 @@ fn dispatch(
         }
         let setup = first()?;
         return Ok(page(
-            html! {section{p.eyebrow{"PANEL NADAWCY"} h1{"Twoje sesje audio"}
+            html! {section{p.eyebrow{"BROADCASTER"} h1{"Your audio sessions"}
             form method="post"{label{"E-mail" input type="email" name="email" required;}
-            label{"Hasło" input type="password" name="password" minlength="10" required;}
-            @if setup && !app.config.open_registration{label{"Kod pierwszej rejestracji z konsoli" input name="invite" required;}}
+            label{"Password" input type="password" name="password" minlength="10" required;}
+            @if setup && !app.config.open_registration{label{"First account code from the server console" input name="invite" required;}}
             div.actions{
-            @if !setup {button formaction="/login"{"Zaloguj"}}
-            @if setup || app.config.open_registration{button formaction="/register"{"Utwórz konto"}}}}}},
+            @if !setup {button formaction="/login"{"Sign in"}}
+            @if setup || app.config.open_registration{button formaction="/register"{"Create account"}}}}}},
         ));
     };
     if post {
@@ -287,7 +287,7 @@ fn dispatch(
                     params![uid, digest(&t), now()],
                 )?;
                 return Ok(page(
-                    html! {section{h1{"Token API"}p{"Skopiuj token do wtyczki. Zobaczysz go tylko raz."}code{(t)}p{a href="/"{"Wróć do panelu"}}}},
+                    html! {section{h1{"API token"}p{"Copy this token into the plug-in. It is shown only once."}code{(t)}p{a href="/"{"Back to dashboard"}}}},
                 ));
             }
             ["tokens", _, "revoke"] => {
@@ -309,23 +309,23 @@ fn dispatch(
         .query_map([uid], |r| r.get::<_, i64>(0))?
         .collect::<Result<Vec<_>>>()?;
     Ok(page(html! {
-    div.actions.top{h1{"Sesje audio"} form method="post" action="/logout"{button.secondary{"Wyloguj"}}}
-    div.grid{section{h2{"Aktywne sesje"}
-    @if sessions.is_empty(){p{"Utwórz pierwszą sesję, by udostępnić link."}}
+    div.actions.top{h1{"Audio sessions"} form method="post" action="/logout"{button.secondary{"Sign out"}}}
+    div.grid{section{h2{"Active sessions"}
+    @if sessions.is_empty(){p{"Create a session to share a listening link."}}
     @for (id,n,slug) in sessions{
     @let (live,count)=relay::status(app,id);
-    article{div{strong{(n)}p{(if live{"Na żywo"}else{"Oczekuje"}) " · " (count) " online · ID " (id)}
-    a href=(link(&slug)){"Link odsłuchu"}}
-    form method="post" action=(format!("/sessions/{id}/close")){button.secondary{"Zamknij"}}}
-    details{summary{"Dostęp do sesji"}form method="post" action=(format!("/sessions/{id}/settings")){
-    label{"Nowe hasło" input type="password" name="password";}
-    label{input type="checkbox" name="remove_password" value="1";" Usuń hasło"}
-    (expiration(true))button{"Zapisz dostęp"}}}}}
-    section{h2{"Nowa sesja"}form method="post" action="/sessions"{label{"Nazwa" input name="name" maxlength="100" required;}label{"Hasło (opcjonalne)" input name="password" type="password";}(expiration(false))button{"Utwórz sesję"}}}}
-    section{h2{"Tokeny API"}@for id in tokens{article{strong{"Token #" (id)}form method="post" action=(format!("/tokens/{id}/revoke")){button.secondary{"Unieważnij"}}}}
-    form method="post" action="/tokens"{button{"Utwórz token"}}}
+    article{div{strong{(n)}p{(if live{"Live"}else{"Idle"}) " · " (count) " online · ID " (id)}
+    a href=(link(&slug)){"Listener link"}}
+    form method="post" action=(format!("/sessions/{id}/close")){button.secondary{"Close"}}}
+    details{summary{"Session access"}form method="post" action=(format!("/sessions/{id}/settings")){
+    label{"New password" input type="password" name="password";}
+    label{input type="checkbox" name="remove_password" value="1";" Remove password"}
+    (expiration(true))button{"Save access settings"}}}}}
+    section{h2{"New session"}form method="post" action="/sessions"{label{"Name" input name="name" maxlength="100" required;}label{"Password (optional)" input name="password" type="password";}(expiration(false))button{"Create session"}}}}
+    section{h2{"API tokens"}@for id in tokens{article{strong{"Token #" (id)}form method="post" action=(format!("/tokens/{id}/revoke")){button.secondary{"Revoke"}}}}
+    form method="post" action="/tokens"{button{"Create token"}}}
     }))
 }
 fn expiration(edit: bool) -> Markup {
-    html! {label{"Wygasa po" select name="hours"{@if edit{option value="keep"{"Zachowaj termin"}}option value=""{"Bez terminu"} option value="1"{"1 godzinie"} option value="24"{"24 godzinach"} option value="168"{"7 dniach"}}}}
+    html! {label{"Expires after" select name="hours"{@if edit{option value="keep"{"Keep current expiration"}}option value=""{"Never"} option value="1"{"1 hour"} option value="24"{"24 hours"} option value="168"{"7 days"}}}}
 }

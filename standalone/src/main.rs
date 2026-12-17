@@ -68,12 +68,12 @@ fn error(code: StatusCode, text: &str) -> Response {
 fn denied() -> Response {
     error(
         StatusCode::FORBIDDEN,
-        "Brak dostępu. Sprawdź dane lub ważność linku.",
+        "Access denied. Check your credentials or link expiration.",
     )
 }
 fn internal(e: impl std::fmt::Display) -> Response {
     eprintln!("RAL: {e}");
-    error(StatusCode::INTERNAL_SERVER_ERROR, "Błąd serwera")
+    error(StatusCode::INTERNAL_SERVER_ERROR, "Server error")
 }
 fn header<'a>(h: &'a HeaderMap, name: &str) -> &'a str {
     h.get(name).and_then(|v| v.to_str().ok()).unwrap_or("")
@@ -116,12 +116,12 @@ async fn main() -> anyhow::Result<()> {
     if arg == "--init" {
         use std::io::Write;
         std::fs::File::create_new("ral.toml")?.write_all(include_bytes!("../ral.example.toml"))?;
-        println!("Edytuj ral.toml i uruchom program ponownie.");
+        println!("Edit ral.toml and restart the server.");
         return Ok(());
     }
     let path = std::path::Path::new(&arg)
         .canonicalize()
-        .context("Brak konfiguracji. Uruchom ral-server --init")?;
+        .context("Configuration not found. Run ral-server --init")?;
     let config: Config = toml::from_str(&std::fs::read_to_string(&path)?)?;
     std::env::set_current_dir(path.parent().unwrap())?;
     ensure!(
@@ -133,7 +133,7 @@ async fn main() -> anyhow::Result<()> {
             && config.public_port > 0
             && config.listen.port() > 0
             && (1..=100).contains(&config.listeners),
-        "Sprawdź domain, porty i listeners"
+        "Check domain, ports and listener limit"
     );
     let mut origin = format!("https://{}", config.domain);
     if config.public_port != 443 {
@@ -142,7 +142,7 @@ async fn main() -> anyhow::Result<()> {
     let addr = config.listen;
     let tls = RustlsConfig::from_pem_file(&config.certificate, &config.private_key)
         .await
-        .context("Sprawdź certyfikat i klucz PEM")?;
+        .context("Check the TLS certificate and PEM key")?;
     let app = Arc::new(App {
         config,
         origin,
@@ -163,11 +163,11 @@ async fn main() -> anyhow::Result<()> {
         addr
     );
     if app.config.open_registration {
-        println!("UWAGA: publiczna rejestracja nadawców")
+        println!("WARNING: anyone can register as a broadcaster")
     } else if !c.query_row("SELECT EXISTS(SELECT 1 FROM users)", [], |r| {
         r.get::<_, bool>(0)
     })? {
-        println!("Kod pierwszej rejestracji: {}", app.invite)
+        println!("First account code: {}", app.invite)
     }
     drop(c);
     let router = Router::new()
