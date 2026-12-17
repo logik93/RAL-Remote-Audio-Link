@@ -1,35 +1,36 @@
-<!doctype html><html lang="pl"><meta charset="utf-8"><title>RAL Server • Instalacja i transmisja</title>
+<!doctype html><html lang="en"><meta charset="utf-8"><title>RAL 1.0 • Installation and streaming by wavelogik</title>
 <style>
-@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;color:#14251e;font:15px/1.48 'DejaVu Sans',sans-serif}
+@page{size:A4;margin:0}*{box-sizing:border-box}body{margin:0;color:#15172b;font:15px/1.48 'DejaVu Sans',sans-serif}
 section{position:relative;width:210mm;height:297mm;padding:16mm 17mm;break-after:page}
 header,footer,.flow{display:flex;align-items:center;justify-content:space-between}
-header,footer{font:bold 12px monospace;letter-spacing:1px;color:#40705c}
-header{margin-bottom:38px}footer{position:absolute;bottom:15mm;left:17mm;right:17mm;border-top:1px solid #bfd4c7;padding-top:12px}
+header,footer{font:bold 12px monospace;letter-spacing:1px;color:#45497a}
+header{margin-bottom:38px}footer{position:absolute;bottom:15mm;left:17mm;right:17mm;border-top:1px solid #c8cbe6;padding-top:12px}
 h1{font-size:41px;letter-spacing:-2px;line-height:1.13;margin:0 0 24px}h2{font-size:20px;margin:22px 0 6px;letter-spacing:-.6px}
-p{margin:6px 0 12px}pre,.flow{background:#12221c;color:#cff990;padding:17px 19px;border-radius:12px;font:14px/1.55 monospace;white-space:pre-wrap}
-.flow{margin:26px 0;font-weight:bold}aside{background:#e8f7da;border-left:4px solid #83bc48;padding:15px;margin-top:22px}
-img{display:block;max-width:100%;margin:16px auto;border-radius:12px}a{color:#246243}code{font:14px monospace}b{color:#215841}li{margin:9px 0}ol{padding-left:22px}
-section:nth-of-type(3),section:nth-of-type(4),section:nth-of-type(7){font-size:14px;line-height:1.38}section:nth-of-type(4) pre{font:13px/1.35 monospace;padding:13px} section:nth-of-type(3) h2{margin-top:14px}section:nth-of-type(3) pre,section:nth-of-type(3) .flow{margin:14px 0;padding:13px}section:nth-of-type(7) img{width:580px}section:nth-of-type(1) aside{margin-top:12px}</style>
-<section><header>RAL / REMOTE AUDIO LINK <span>SERVER 0.2.0 RC 1</span></header>
-<h1>Własny serwer audio<br>w internecie</h1>
-<p>Jeden program obsługuje panel, konta, transmisję i stronę słuchacza. SQLite i dekoder Opus są wbudowane. Na serwerze nie instalujesz PHP, Node.js, Rusta ani oddzielnego serwera WWW.</p>
-<div class="flow">DAW + RAL   →   WSS   →   RAL Server   →   WSS   →   Przeglądarka</div>
-<h2>1 &nbsp; Pobierz paczkę</h2>
-<p>W <a href="https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/server-0.2.0-rc.1">wydaniu na GitHubie</a> wybierz Windows x64, Linux x64 (np. Debian 12/13), macOS arm64 dla Apple Silicon lub macOS x64 dla procesora Intel. Porównaj SHA-256 pobranego ZIP z wpisem w SHA256SUMS. Rozpakuj go do prywatnego katalogu.</p>
-<pre>Windows      Get-FileHash .\nazwa.zip -Algorithm SHA256
-Linux        sha256sum nazwa.zip
-macOS        shasum -a 256 nazwa.zip</pre>
-<h2>2 &nbsp; Utwórz konfigurację</h2>
-<p>Otwórz terminal w katalogu programu. Poniżej wybierz polecenie dla swojego systemu. Na Windows użyj PowerShell.</p>
+p{margin:6px 0 12px}pre,.flow{background:#101224;color:#44ebff;padding:17px 19px;border-radius:12px;font:14px/1.55 monospace;white-space:pre-wrap}
+.flow{margin:26px 0;font-weight:bold}aside{background:#eff2ff;border-left:4px solid #7968f5;padding:15px;margin-top:22px}
+img{display:block;max-width:100%;margin:16px auto;border-radius:12px}a{color:#235297}code{font:14px monospace}b{color:#43408c}li{margin:9px 0}ol{padding-left:22px}
+section:nth-of-type(3),section:nth-of-type(4),section:nth-of-type(7){font-size:14px;line-height:1.38}section:nth-of-type(4) pre{font:13px/1.35 monospace;padding:13px} section:nth-of-type(3) h2{margin-top:14px}section:nth-of-type(3) pre,section:nth-of-type(3) .flow{margin:14px 0;padding:13px}section:nth-of-type(7) img{width:580px}section:nth-of-type(1) aside{margin-top:12px}section:is(:nth-of-type(1),:nth-of-type(6),:nth-of-type(8)){font-size:14px;line-height:1.4} section:nth-of-type(6) pre{padding:12px;margin:10px 0} section:nth-of-type(6) h2{margin-top:14px} section:nth-of-type(7) img{width:410px}section:nth-of-type(8) img{width:510px}</style>
+<section><header>WAVELOGIK / REMOTE AUDIO LINK <span>VERSION 1.0</span></header>
+<h1>From your DAW to<br>a browser in one link</h1>
+<p>RAL sends a stereo mix to listeners while your local audio passes through unchanged. The studio and server can run on different computers. A listener only needs a browser and a private link.</p>
+<div class="flow">DAW + RAL   →   WSS   →   RAL Server   →   WSS   →   Browser</div>
+<h2>1 &nbsp; Extract RAL-v1.0.zip</h2>
+<p>Get the archive from <a href="https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/v1.0">GitHub Releases</a>. Compare its SHA-256 with the digest shown by GitHub. Extract the entire archive before starting the server or moving a plug-in.</p>
+<pre>Windows      Get-FileHash .\RAL-v1.0.zip -Algorithm SHA256
+Linux        sha256sum RAL-v1.0.zip
+macOS        shasum -a 256 RAL-v1.0.zip</pre>
+<p>Choose <b>Windows-x64</b>, <b>Linux-x64</b> or <b>macOS-Universal</b>. The same Mac files run on Intel and Apple Silicon. Each folder contains both plug-ins, the server and an example configuration.</p>
+<h2>2 &nbsp; Create the configuration</h2>
+<p>Keep the server executable in a private folder. Open a terminal there. Choose the commands for your system. Windows examples use PowerShell.</p>
 <pre>Windows      .\ral-server.exe --init
 Linux/macOS  chmod +x ral-server
              ./ral-server --init</pre>
-<p>Powstanie plik <b>ral.toml</b>. Ponowne wywołanie nie nadpisze istniejącej konfiguracji. Edytuj go jako zwykły tekst UTF-8.</p>
-<aside>To wydanie testowe. Program nie ma podpisu wydawcy ani notaryzacji Apple. Jeśli system blokuje start, najpierw sprawdź źródło i sumę pliku. Użyj zgody dla konkretnej aplikacji zgodnie z polityką systemu.</aside>
+<p>This creates <b>ral.toml</b> without overwriting existing settings. Edit it in a plain UTF-8 text editor. The server embeds the dashboard, browser player, SQLite and WebSocket relay. No separate language runtime is required.</p>
+<aside>Already have access to a server? Go to page 5 to create a token, or page 6 to install the plug-in. Listeners can start on page 8.</aside>
 </section>
-<section><header>RAL / KONFIGURACJA <span>HTTPS + WSS</span></header>
-<h1>Domena, port i klucz TLS</h1>
-<p>W DNS ustaw rekord A dla swojej domeny na publiczny adres IPv4 serwera lub routera. Poniższy przykład zakłada bezpośredni nasłuch IPv4. Usuń błędny rekord AAAA, jeśli serwer nie obsługuje połączeń po IPv6.</p>
+<section><header>RAL / SERVER SETTINGS <span>HTTPS + WSS</span></header>
+<h1>Your domain and TLS keys</h1>
+<p>Point a DNS A record to your public IPv4 address. The example below listens on IPv4. Only publish an AAAA record if clients can reach the server over IPv6 as well. Replace audio.example.com with your own hostname.</p>
 <pre>domain = "audio.example.com"
 listen = "0.0.0.0:443"
 public_port = 443
@@ -38,42 +39,42 @@ private_key = "privkey.pem"
 database = "ral.sqlite"
 listeners = 20
 open_registration = false</pre>
-<p><b>domain</b> to nazwa z certyfikatu, małymi literami, bez https:// i ścieżki. Zastąp audio.example.com własną domeną we wszystkich przykładach.</p>
-<p><b>listen</b> określa lokalny adres i port. 0.0.0.0 udostępnia usługę na wszystkich interfejsach IPv4. <b>public_port</b> jest portem widocznym dla odbiorców i trafia do generowanych linków.</p>
-<h2>Certyfikat dostarczasz samodzielnie</h2>
-<p>Obok ral.toml umieść <b>fullchain.pem</b> z certyfikatem domeny, a następnie certyfikatami pośrednimi oraz <b>privkey.pem</b> z pasującym kluczem prywatnym PEM bez hasła. Użyj zaufanego urzędu certyfikacji. Program nie zamawia ani nie odnawia certyfikatów.</p>
-<p>Ścieżki względne liczą się od katalogu ral.toml. W Windows możesz użyć np. <code>"C:/RAL/tls/privkey.pem"</code>. Ogranicz odczyt klucza do konta usługi i administratora. W Linuksie lub macOS ustaw jako właściciel <code>chmod 600 privkey.pem</code>.</p>
-<aside>Proces musi móc zapisywać w katalogu bazy. SQLite tworzy plik i czasem pliki pomocnicze -wal i -shm. Nigdy nie udostępniaj bazy, klucza ani kodu rejestracji słuchaczom.</aside>
+<p><b>domain</b> is the lower-case hostname on your certificate. Omit the scheme, port and path. <b>listen</b> is the local socket address. 0.0.0.0 binds all IPv4 interfaces. <b>public_port</b> is the port clients use and appears in generated links.</p>
+<h2>Provide your own certificate</h2>
+<p>Place <b>fullchain.pem</b> and <b>privkey.pem</b> next to ral.toml. The chain starts with the certificate for your domain, followed by intermediate certificates. The matching private key must be an unencrypted PEM file. Use a certificate trusted by your listeners and DAW computer.</p>
+<p>The server resolves relative paths from the configuration directory. On Windows you can use forward slashes, e.g. <code>"C:/RAL/tls/privkey.pem"</code>. Restrict key access to the service account and administrator. On Linux and macOS the key owner can use <code>chmod 600 privkey.pem</code>.</p>
+<p>The server must be able to write to the database directory. SQLite may create companion files ending in -wal and -shm.</p>
+<aside>RAL does not obtain or renew certificates. Keep the key and database private. After renewal, replace both PEM files and restart the server outside a listening session. A restart disconnects everyone.</aside>
 </section>
-<section><header>RAL / SIEĆ <span>TCP 443</span></header>
-<h1>Pierwsze uruchomienie</h1>
-<p>Otwórz przychodzący TCP 443 na zaporze serwera i u dostawcy VPS. HTTPS i WSS korzystają z tego samego portu. Nie trzeba otwierać portów 80 ani 8081.</p>
-<h2>Gdy serwer stoi za routerem</h2>
-<p>Zarezerwuj stały adres LAN. Możesz przekierować port zewnętrzny 443 na lokalny 8443, aby uruchomić program bez uprawnienia do portów systemowych. Otwórz w zaporze komputera port docelowy 8443.</p>
+<section><header>RAL / NETWORK <span>TCP 443</span></header>
+<h1>Go online</h1>
+<p>Allow inbound TCP 443 in your host firewall and VPS firewall. HTTPS and WSS share this port. The standalone Rust server needs neither port 80 nor port 8081.</p>
+<h2>When the server is behind a router</h2>
+<p>Reserve a stable LAN address. Forward external TCP 443 to internal TCP 8443 to avoid privileged ports on the server. Allow inbound TCP 8443 on the server itself. For this example, change only these two lines in ral.toml.</p>
 <div class="flow">Internet :443   →   Router   →   192.168.1.50:8443</div>
 <pre>listen = "0.0.0.0:8443"
 public_port = 443</pre>
-<p>Jeśli także publiczny port wynosi 8443, ustaw obie wartości na 8443 i wpisuj adres <b>https://audio.example.com:8443</b>. Przy CGNAT potrzebujesz publicznego adresu od operatora lub VPS.</p>
-<h2>Uruchom w terminalu</h2>
+<p>If the public port is also 8443, use 8443 for both settings. Enter <b>https://audio.example.com:8443</b> in the browser and plug-in. With carrier-grade NAT, ask your ISP for a public IP address or use a VPS.</p>
+<h2>Start the server</h2>
 <pre>Windows      .\ral-server.exe ral.toml
 Linux/macOS  ./ral-server ral.toml</pre>
-<p>Bez argumentu program czyta ral.toml z bieżącego katalogu. Zostaw terminal otwarty. Ctrl+C zatrzymuje usługę. Dla Debiana z nasłuchem na 443 skorzystaj z konfiguracji systemd na stronie 4.</p>
-<h2>Test spoza sieci lokalnej</h2>
-<p>Na telefonie wyłącz Wi-Fi i otwórz publiczny adres HTTPS. Sprawdź domenę i ważność certyfikatu. Jeśli używasz terminala, wykonaj poniższe polecenie bez pomijania weryfikacji TLS.</p>
+<p>Without an argument the program looks for ral.toml in the current directory. Leave the terminal open. Ctrl+C stops the process. For Debian with direct TCP 443 access use the service on page 4.</p>
+<h2>Check from another network</h2>
+<p>Turn off Wi-Fi on a phone and open the public address over cellular data. Confirm the hostname and certificate validity. You can also test from a remote terminal without disabling certificate validation.</p>
 <pre>curl -fsS https://audio.example.com/</pre>
-<aside>Po wymianie certyfikatu i klucza zrestartuj program. Zrób to poza transmisją, bo restart rozłącza wszystkie sesje sieciowe.</aside>
+<aside>Do not use a raw IP address in place of the configured hostname. The server verifies the host and browser origin against the public address.</aside>
 </section>
-<section><header>RAL / DEBIAN 12 I 13 <span>SYSTEMD</span></header>
-<h1>Stała usługa na Debianie</h1>
-<p>Przykład dla nowej instalacji na porcie 443. W katalogu z programem przygotuj ral.toml jak na stronie 2. Ustaw <code>database = "/var/lib/ral/ral.sqlite"</code>. Pozostaw względne ścieżki do obu plików PEM. Polecenia wykonaj z konta z sudo.</p>
+<section><header>RAL / DEBIAN 12 AND 13 <span>SYSTEMD</span></header>
+<h1>Run as a Debian service</h1>
+<p>These commands assume a fresh installation with TCP 443 available. Set <code>database = "/var/lib/ral/ral.sqlite"</code> in ral.toml. Keep both PEM filenames relative. Run the commands from the directory containing the server, configuration and keys. Use an account with sudo access.</p>
 <pre>sudo useradd --system --home /var/lib/ral --shell /usr/sbin/nologin ral
 sudo install -m 755 ral-server /usr/local/bin/ral-server
 sudo install -d -o root -g ral -m 750 /etc/ral
 sudo install -o root -g ral -m 640 ral.toml fullchain.pem privkey.pem /etc/ral/
 sudoedit /etc/systemd/system/ral.service</pre>
-<p>Wklej poniższą treść. Systemd utworzy katalog danych i nada procesowi prawo do użycia portu 443.</p>
+<p>Paste the following unit. Systemd creates the private data directory and grants the service permission to bind a low port.</p>
 <pre>[Unit]
-Description=RAL Server
+Description=RAL Server by wavelogik
 After=network.target
 
 [Service]
@@ -96,37 +97,55 @@ WantedBy=multi-user.target</pre>
 <pre>sudo systemctl daemon-reload
 sudo systemctl enable --now ral
 sudo journalctl -u ral -n 25 --no-pager</pre>
-<p>W dzienniku odczytaj kod pierwszej rejestracji. Polecenia serwisowe to <code>sudo systemctl status ral</code>, <code>sudo systemctl restart ral</code> i <code>sudo systemctl stop ral</code>. Przy odnowieniu skopiuj nowe PEM z tymi samymi prawami.</p>
+<p>Read the first account code in the journal. Use <code>sudo systemctl status ral</code> to check health, <code>sudo systemctl restart ral</code> after changing the PEM files and <code>sudo systemctl stop ral</code> before a backup.</p>
 </section>
-<section><header>RAL / PANEL NADAWCY <span>KONTO I DOSTĘP</span></header>
-<h1>Pierwsze konto i token</h1>
-<p>Otwórz publiczny adres serwera. Wpisz e-mail, silne hasło (10–72 bajty) i kod z konsoli. Kliknij <b>Utwórz konto</b>. Kod zmienia się po restarcie pustej bazy. Po utworzeniu konta domyślna konfiguracja blokuje dalszą rejestrację.</p>
-<img src="images/server-panel.png" width="555">
-<p><b>Utwórz token</b> wyświetla sekret tylko raz. Wklej go do wtyczki. Jeśli wycieknie, kliknij <b>Unieważnij</b> i utwórz nowy. Cofnięcie uprawnień jest sprawdzane co 2 sekundy. Wylogowanie z panelu nie cofa tokenu.</p>
-<p><b>listeners</b> określa limit od 1 do 100 osób dla każdej nowej sesji. Odśwież panel, by zobaczyć aktualny stan i liczbę odbiorców. Łączny limit wynosi 512 połączeń WebSocket.</p>
-<aside>Zostaw <b>open_registration = false</b>. Ustawienie true pozwala każdemu internaucie utworzyć konto nadawcy i korzystać z Twojego transferu. Słuchacze nie potrzebują rejestracji.</aside>
+<section><header>RAL / DASHBOARD <span>ACCOUNTS AND ACCESS</span></header>
+<h1>Create your first token</h1>
+<p>Visit the public HTTPS address. Enter your email, a strong password of 10–72 bytes and the first account code printed by the server. Click <b>Create account</b>. A restart changes the code while the database has no users.</p>
+<img src="images/server-panel.png" width="545">
+<p>Click <b>Create token</b> and copy the result into the plug-in. The dashboard shows it once. If exposed, click <b>Revoke</b> and issue a new token. The relay checks active access every two seconds. Signing out leaves tokens valid.</p>
+<p><b>listeners</b> sets the maximum of 1–100 listeners for each new session. Refresh the dashboard to update session status and listener counts. The server accepts up to 512 simultaneous WebSocket connections.</p>
+<aside>Keep <b>open_registration = false</b>. Once the first account exists, registration closes. Setting it to true lets anyone register as a broadcaster and use your bandwidth. Listeners never need an account.</aside>
 </section>
-<section><header>RAL / DAW <span>VST3 + CLAP</span></header>
-<h1>Od wtyczki do linku</h1>
-<p>Pobierz <a href="https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/v0.1.0-rc.4">pakiet wtyczki</a> dla komputera z DAW. Skopiuj cały pakiet VST3 lub CLAP do katalogu skanowanego przez DAW. Odśwież listę efektów i wstaw RAL na sumę stereo. Komputer z DAW może być inny niż serwer.</p>
-<img src="images/plugin.png" width="420">
-<ol><li>W <b>HTTPS server</b> podaj publiczny adres, np. https://audio.example.com. Pomiń końcowy ukośnik. Wklej token i wpisz nazwę sesji.</li>
-<li>Wybierz Opus 192 kb/s i kliknij <b>Start streaming</b>. Włącz odtwarzanie w DAW. Sprawdź poziom wejściowy i stan połączenia.</li>
-<li>Wtyczka tworzy własną sesję. Formularz „Nowa sesja” w panelu tworzy osobny link. Sama zgodność nazw nie połączy tych sesji.</li>
-<li>W panelu rozwiń <b>Dostęp do sesji</b> przy sesji wtyczki. W razie potrzeby ustaw hasło i ważność na godzinę, dobę lub tydzień. Zapis rozłącza uczestników. Poczekaj na ponowne połączenie nadawcy.</li>
-<li>Kliknij <b>Copy listener link</b> i prześlij tylko link. Hasło przekaż osobno. Po zakończeniu kliknij <b>Stop streaming</b>. Aby unieważnić link, wybierz <b>Zamknij</b> w panelu. Dla nowego linku zmień nazwę we wtyczce.</li></ol>
-<p>Po ponownym otwarciu projektu DAW wklej token ponownie.</p>
+<section><header>RAL / INSTALLATION <span>VST3 + CLAP</span></header>
+<h1>Install the studio insert</h1>
+<p>Choose the package folder for the DAW computer. Copy the complete <b>RAL.vst3</b> or <b>RAL.clap</b> into a directory scanned by your host. Both formats offer the same streaming controls. Install either or both as needed.</p>
+<h2>Windows x64</h2>
+<pre>VST3   C:\Program Files\Common Files\VST3
+CLAP   C:\Program Files\Common Files\CLAP</pre>
+<p>Copying to Program Files may require administrator approval. Install the Microsoft Visual C++ x64 Redistributable if the host reports a missing runtime.</p>
+<h2>macOS Universal 2</h2>
+<pre>VST3   ~/Library/Audio/Plug-Ins/VST3
+CLAP   ~/Library/Audio/Plug-Ins/CLAP</pre>
+<p>In Finder choose Go to Folder and enter a path above. Keep the entire bundle together. Both plug-ins and the server contain native x86_64 and arm64 code. Use a host that supports VST3 or CLAP. An Audio Unit is not included.</p>
+<h2>Linux x86-64</h2>
+<pre>VST3   ~/.vst3
+CLAP   ~/.clap</pre>
+<p>Install OpenSSL 3 and the system libraries required by your host. The plug-ins are built on Ubuntu 24.04 and the server on Ubuntu 22.04. A system that can run the server may need a newer runtime for the plug-ins.</p>
+<h2>Rescan and insert</h2>
+<p>Restart your DAW or rescan plug-ins. Search for <b>RAL</b> by <b>wavelogik</b>. Add it to the stereo track or master bus you want to share. For a final mix, place it after the effects you want listeners to hear.</p>
+<aside>Windows files are unsigned. The Mac binaries have ad hoc signatures without Apple notarization. Verify the download before approving any individual file in accordance with your system policy.</aside>
 </section>
-<section><header>RAL / ODSŁUCH <span>DIAGNOSTYKA</span></header>
-<h1>Sprawdź transmisję</h1>
-<img src="images/server-player.png">
-<p>Otwórz link na drugim urządzeniu, wpisz ewentualne hasło i kliknij <b>Odtwarzaj</b>. Zacznij od niskiej głośności. Pauza rozłącza odbiór. Po przerwie wybierz <b>Połącz ponownie</b>. RTT mierzy drogę do serwera i z powrotem. Bufor pokazuje zapas dźwięku. Pełne opóźnienie zależy też od DAW, sieci i urządzenia.</p>
-<h2>Jeśli dźwięk przerywa</h2>
-<p>Wybierz Opus 128 kb/s albo zmniejsz liczbę słuchaczy. Dla 20 osób Opus 192 kb/s wymaga ok. 3,84 Mb/s wysyłania z serwera, a PCM 48 kHz ok. 61,44 Mb/s plus narzut. Opus jest stratny. Przy PCM przeglądarka lub system mogą zmienić częstotliwość próbkowania i poziom sygnału.</p>
-<h2>Jeśli nie można się połączyć</h2>
-<p><b>Brak strony</b> — sprawdź DNS, zaporę, NAT, datę ważności i pełny łańcuch TLS. Przy zajętym porcie sprawdź, czy inna usługa nie nasłuchuje na 443.</p>
-<p><b>403 / 429</b> — sprawdź publiczny adres, port, kod lub hasło. Po przekroczeniu limitu prób odczekaj minutę. <b>Brak audio</b> — sprawdź sygnał DAW, token, ważność linku, limit słuchaczy i dostępność WSS pod /ws.</p>
-<h2>Kopie i aktualizacja</h2>
-<p>Zatrzymaj usługę, wykonaj prywatną kopię bazy wraz z ewentualnymi plikami -wal i -shm, konfiguracją oraz PEM. Podmień program, uruchom i sprawdź odsłuch. Przy migracji z PHP użyj kopii zatrzymanej bazy. Nie uruchamiaj dwóch serwerów na jednym pliku.</p>
+<section><header>RAL / BROADCASTING <span>STEREO INSERT</span></header>
+<h1>Share your mix</h1>
+<img src="images/plugin.png" width="465">
+<ol><li>Under <b>HTTPS server</b> enter the public URL, e.g. https://audio.example.com. Omit the trailing slash. Paste your <b>API token</b> and name the session.</li>
+<li>Choose <b>Opus / 192 kb/s</b> as a starting point. Click <b>Start streaming</b>, then play the DAW project. Check the input meter and connection state.</li>
+<li>The plug-in creates its own session. Creating a dashboard session with the same name creates a separate link. Find the plug-in session in the dashboard.</li>
+<li>To protect the link, expand <b>Session access</b>. Set a password or choose one hour, one day or one week. Saving changes disconnects current participants. Wait for the publisher to reconnect before sharing.</li>
+<li>Click <b>Copy listener link</b>. Send the link privately and share any password separately. Click <b>Stop streaming</b> to end transmission. Use <b>Close</b> in the dashboard to invalidate the link. Change the plug-in session name for a new link.</li></ol>
+<aside>Your project saves the server, session name and ID, and quality. Re-enter the token after reopening the project. Streaming starts only when you request it.</aside>
 </section>
-<script>document.querySelectorAll('section').forEach((s,i)=>s.insertAdjacentHTML('beforeend','<footer>RAL SERVER &nbsp; / &nbsp; AGPLv3 <span>0'+(i+1)+' &nbsp; / &nbsp; 07</span></footer>'))</script></html>
+<section><header>RAL / LISTENING <span>SUPPORT</span></header>
+<h1>Listen in your browser</h1>
+<img src="images/server-player.png" width="550">
+<p>Open the private link, enter any required password and click <b>Play</b>. Start at low volume. <b>Pause</b> closes the audio connection. Click <b>Reconnect</b> after an interruption. RTT measures a round trip to the server. Buffer shows queued audio. Total delay also depends on the DAW, network and playback device.</p>
+<h2>Audio drops out</h2>
+<p>Try Opus at 128 kb/s or reduce the listener count. With 20 listeners, Opus at 192 kb/s requires about 3.84 Mb/s of server upload bandwidth. Stereo PCM at 48 kHz requires about 61.44 Mb/s plus overhead. Opus is lossy. PCM is uncompressed in transit, but browser and system mixing can change the samples.</p>
+<h2>Cannot connect</h2>
+<p><b>No page</b> — check DNS, firewall, NAT, the certificate chain and expiry. Verify that another service has not claimed the listening port.</p>
+<p><b>403 or 429</b> — check the public hostname, port, account code or password. Wait one minute after too many attempts. <b>No sound</b> — check the input meter, token, link expiry, listener limit and WSS access at /ws.</p>
+<h2>Backups and updates</h2>
+<p>Stop the service. Back up the database, any -wal and -shm files, configuration and keys privately. Replace the executable, restart and test playback. When moving from PHP, use a copy of the stopped database. Never run two servers against the same file.</p>
+</section>
+<script>document.querySelectorAll('section').forEach((s,i)=>s.insertAdjacentHTML('beforeend','<footer>RAL 1.0 &nbsp; / &nbsp; WAVELOGIK <span>0'+(i+1)+' &nbsp; / &nbsp; 08</span></footer>'))</script></html>

@@ -1,7 +1,7 @@
-# Licencje RAL
+# RAL by wavelogik
 
-Kod RAL jest dostępny na licencji AGPL-3.0-only. Pełny tekst znajduje się w LICENSE. Wydanie binarne łączy kod RAL z modułami JUCE na warunkach AGPLv3. Nagłówki i źródła VST3 SDK zawarte w użytej wersji JUCE pozostają objęte własnymi warunkami, z wybraną opcją GPLv3 dla tego wydania. GPLv3 i AGPLv3 przewidują ich współdziałanie w połączonym dziele.
+RAL is licensed under AGPL-3.0-only. See LICENSE. The plug-ins use JUCE 8 under AGPLv3 and the bundled VST3 SDK under its GPLv3 option. See licenses/GPL-3.0.txt. GPLv3 and AGPLv3 section 13 allow combining the covered code.
 
-CLAP, clap-helpers, clap-juce-extensions, IXWebSocket, Opus, libsamplerate, nlohmann/json i OpenSSL zachowują własne licencje oraz informacje o autorach. Teksty licencji komponentów dołączonych do wtyczki znajdują się w katalogu licenses paczek binarnych oraz w drzewach źródłowych w paczce Corresponding-Source. Zależności aplikacji webowej zachowują licencje wskazane przez Composer i npm.
+CLAP, clap-helpers, clap-juce-extensions, IXWebSocket, Opus, libsamplerate, nlohmann/json and OpenSSL retain their original licenses. The distribution includes third-party notices in Licenses and source archives in Sources. The Rust, npm and optional Composer dependencies use the licenses specified by their respective packages.
 
-Kod źródłowy RAL i wersje użytych bibliotek są dostępne wraz z binariami w sekcji Releases. Jeśli udostępniasz zmodyfikowany serwer RAL przez sieć, udostępnij jego użytkownikom odpowiadający mu kod źródłowy zgodnie z sekcją 13 AGPLv3.
+The project source and build instructions accompany the binaries. If you run a modified version over a network, offer its users the corresponding source of your version under AGPLv3 section 13. Update the source link displayed in the dashboard and player.

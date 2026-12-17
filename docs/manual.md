@@ -1,65 +1,52 @@
-# RAL · Instrukcja instalacji i obsługi
+# RAL 1.0 user guide
 
-RAL przesyła dźwięk stereo z DAW do przeglądarki przez prywatny link. Do nadawania potrzebujesz serwera RAL i wtyczki. Słuchacz potrzebuje linku i przeglądarki.
+See the [illustrated PDF](RAL-Guide.pdf) for screenshots, port forwarding and a complete Debian systemd unit.
 
-## 1. Zainstaluj wtyczkę w DAW
+## Install the plug-in
 
-Pobierz kod wydania z GitHuba i uruchom polecenia w katalogu repozytorium.
+Download [RAL-v1.0.zip](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/download/v1.0/RAL-v1.0.zip). Choose the folder for your studio computer and copy the entire RAL.vst3 or RAL.clap into the matching directory.
 
-\`\`\`sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
-\`\`\`
-
-| System | Narzędzia | Gdzie umieścić zbudowaną wtyczkę |
+| Platform | VST3 | CLAP |
 |---|---|---|
-| Windows | Visual Studio 2022 z C++, OpenSSL z vcpkg | VST3 w C:\Program Files\Common Files\VST3, CLAP w C:\Program Files\Common Files\CLAP |
-| macOS | Xcode Command Line Tools, OpenSSL z Homebrew | VST3 w ~/Library/Audio/Plug-Ins/VST3, CLAP w ~/Library/Audio/Plug-Ins/CLAP |
-| Linux | GCC lub Clang, OpenSSL oraz biblioteki JUCE dla ALSA i X11 | VST3 w ~/.vst3, CLAP w ~/.clap |
+| Windows x64 | `C:\Program Files\Common Files\VST3` | `C:\Program Files\Common Files\CLAP` |
+| macOS Intel or Apple Silicon | `~/Library/Audio/Plug-Ins/VST3` | `~/Library/Audio/Plug-Ins/CLAP` |
+| Linux x64 | `~/.vst3` | `~/.clap` |
 
-Gotowe pliki znajdziesz w build/RAL_artefacts/Release. Skopiuj cały pakiet z rozszerzeniem .vst3 lub .clap do właściwego katalogu. W DAW odśwież listę wtyczek. Dodaj **RAL** jako efekt insert na ścieżce stereo lub sumie. Oba formaty mają tę samą funkcję. Wybierz format obsługiwany przez Twój DAW.
+Rescan the plug-ins in your DAW. Insert RAL by wavelogik on a stereo track or master bus. Place it after any effects you want listeners to hear.
 
-Przykłady konfiguracji OpenSSL i pełna lista bibliotek są w [instrukcji wdrożenia](deployment.md). Na macOS przy dystrybucji poza własny komputer dochodzi podpisywanie i notaryzacja.
+## Set up the server
 
-## 2. Uruchom serwer i utwórz token
+If you already have a server, skip to the dashboard. Otherwise choose the directory matching your server machine and run `./ral-server --init` or `.\ral-server.exe --init` in PowerShell. Edit ral.toml in a text editor. Use the public hostname from your certificate and specify your PEM certificate chain and private key. Relative paths start at the configuration directory.
 
-Jeśli masz działający serwer RAL, otwórz jego adres HTTPS i przejdź do rejestracji. Jeśli konfigurujesz własny serwer, [instrukcja wdrożenia](deployment.md) pokazuje przygotowanie PHP, relaya oraz proxy.
+The example binds TCP 443 on all IPv4 interfaces. The public hostname must resolve to the server. Allow the public port through your firewall and forward it on your router if necessary. To run without low-port privileges you can forward 443 to 8443, set listen to 0.0.0.0:8443 and leave public_port at 443.
 
-Po zalogowaniu kliknij **Utwórz token**, skopiuj go i wklej do wtyczki. Panel wyświetla go tylko raz. Token daje uprawnienia nadawcy, więc link wysyłany słuchaczom powinien pochodzić z przycisku **Copy listener link**.
+Run the same executable without arguments. Keep the terminal open. Protect the configuration, key and SQLite files. Renew the certificate manually and restart the service after replacing both PEM files.
 
-![Panel nadawcy z listą sesji, formularzem nowej sesji i przyciskiem Utwórz token](images/panel.png)
+## Dashboard
 
-W sekcji **Dostęp do sesji** ustaw lub usuń hasło i wybierz termin wygaśnięcia. Zapis zmienia wersję dostępu i rozłącza dotychczasowe połączenia. Po zmianie poproś słuchaczy o ponowne połączenie. **Zamknij** unieważnia link. **Unieważnij** w sekcji tokenów odbiera uprawnienia wybranemu tokenowi.
+Open your public HTTPS address. On first use, enter the account code printed by the server, your email and a strong password. Keep open_registration disabled unless everyone on the internet should be able to broadcast.
 
-## 3. Rozpocznij transmisję w DAW
+![Dashboard](images/server-panel.png)
 
-![Wtyczka RAL z adresem HTTPS, polem tokenu, jakością, przyciskami Start i Copy listener link oraz wskaźnikiem wejścia](images/plugin.png)
+Select **Create token** and copy the token immediately. It is shown once. Select **Revoke** to disable a token. Signing out leaves existing tokens active.
 
-1. W **HTTPS server** wklej główny adres serwera, na przykład https://audio.example.org.
-2. W **API token** wklej token z panelu. W **Session name** wpisz nazwę widoczną dla słuchaczy.
-3. Wybierz **Opus 192 kb/s** jako punkt wyjścia. Użyj 128 kb/s przy oszczędzaniu transferu lub 256 kb/s przy większym budżecie. PCM wymaga około 3,07 Mb/s na słuchacza przy 48 kHz, bez narzutu sieci.
-4. Kliknij **Start streaming**. Uruchom odtwarzanie w DAW i sprawdź **INPUT LEVEL**. Przy stanie **Live** kliknij **Copy listener link**.
-5. Udostępnij link. Jeśli sesja ma hasło, przekaż je osobno. Po odsłuchu kliknij **Stop streaming**.
+## Broadcast
 
-W projekcie DAW zapisują się adres, nazwa, jakość i identyfikator sesji. Token pozostaje w pamięci wtyczki, więc po otwarciu projektu wpisz go ponownie. Transmisję uruchamiasz ręcznie. Bypass w DAW wstrzymuje pobieranie kopii sygnału przy zachowaniu toru audio.
+![Plug-in editor](images/plugin.png)
 
-## 4. Odbierz dźwięk w przeglądarce
+1. Enter the public HTTPS address without a trailing slash. Paste the token and enter a session name.
+2. Select Opus at 192 kb/s for a first test. Choose **Start streaming**, play the project and check the input meter.
+3. Refresh the dashboard and find the session created by the plug-in. A session created manually under the same name has a different link.
+4. Under **Session access**, set an optional password and expiry. Changes disconnect participants. Wait for the plug-in to reconnect.
+5. Click **Copy listener link** and send the link privately. Share any password through a separate channel.
+6. Select **Stop streaming** to end the transmission. Select **Close** in the dashboard to invalidate the link. Change the plug-in session name to start with a new link.
 
-![Mobilna strona odsłuchu z przyciskiem Odtwarzaj, głośnością i informacją o łączu](images/player.png)
+The DAW saves the address, session name and ID, and quality. Re-enter the token after reopening the project.
 
-1. Otwórz link udostępniony przez nadawcę. Wpisz hasło, jeśli strona go wymaga.
-2. Kliknij **Odtwarzaj**. Przy komunikacie **Oczekiwanie na nadawcę** zostaw kartę otwartą i poczekaj na sygnał.
-3. Ustaw **Głośność**. **Pauza** kończy bieżący odbiór. **Połącz ponownie** otwiera nową sesję odsłuchu na tym samym linku.
+## Listen
 
-**RTT** mierzy drogę do relaya i z powrotem. **Bufor** pokazuje, ile dźwięku przeglądarka przygotowała do odtworzenia. Żaden z tych wskaźników samodzielnie nie mierzy czasu od DAW do głośnika.
+![Player](images/server-player.png)
 
-## Gdy coś nie działa
+Open the link, enter the password if prompted and press **Play**. Set a comfortable volume. **Pause** disconnects audio. Use **Reconnect** if the stream drops. A waiting message means the publisher has not started yet.
 
-| Objaw | Co sprawdzić |
-|---|---|
-| Wtyczka się nie pojawia | Skanowany katalog, architekturę x64 lub arm64 i obsługę formatu przez DAW. |
-| Wtyczka pokazuje błąd dostępu | Adres HTTPS, ważność tokenu i to, czy sesja jest ciągle otwarta. |
-| Wtyczka łączy się ponownie | Dostępność serwera i poprawne przekazanie /ws przez reverse proxy. |
-| Odtwarzacz czeka na nadawcę | Stan Live, obecność sygnału na wejściu insertu i wyłączony bypass. |
-| Odsłuch ma przerwy | Sprawdź stabilność łącza, przełącz PCM na Opus i zmniejsz liczbę odsłuchów. |
-| Link jest niedostępny | Poproś nadawcę o sprawdzenie terminu ważności i ewentualnie o nowy link. |
+Opus is lossy. PCM carries uncompressed stereo, but the browser or device may resample the signal. At 48 kHz PCM uses about 3.07 Mb/s per listener before overhead. RTT measures a network round trip and Buffer reports queued audio. Neither measures total delay from the DAW to the listener.

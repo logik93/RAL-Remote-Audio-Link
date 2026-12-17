@@ -1,0 +1,19 @@
+RAL 1.0  /  Remote Audio Link  /  wavelogik
+
+Open RAL-Guide.pdf for illustrated setup and Debian service instructions.
+
+1. Choose Windows-x64, macOS-Universal or Linux-x64 for the server.
+   Run ./ral-server --init (PowerShell: .\ral-server.exe --init).
+   Edit ral.toml and supply your own fullchain.pem and privkey.pem.
+   Start the same executable without arguments. Open the public HTTPS URL.
+   Use the first account code from the terminal and create a token.
+
+2. Choose the folder for your DAW computer. Copy the complete RAL.vst3
+   or RAL.clap into the host's plug-in directory. Rescan and add RAL.
+   Enter the HTTPS URL and API token, then select Start streaming.
+
+3. Send only the listener link. Never share your API token or private key.
+
+Keep the data directory when upgrading. The server stores its configuration
+and database outside the executable. macOS binaries are ad hoc signed and
+not notarized. See NOTICE.md and LICENSE for distribution terms.

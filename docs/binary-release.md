@@ -1,27 +1,42 @@
-# Paczki binarne RAL
+# Release contents
 
-Rozpakuj ZIP dla swojego systemu. Paczka zawiera oba formaty, VST3 i CLAP. Skopiuj wybrany format w całości do katalogu wtyczek i ponów skanowanie w DAW.
+The v1.0 ZIP contains the Linux x64, Windows x64 and macOS Universal 2 editions. Each platform directory holds a server executable, configuration example and both plug-in formats. Keep each plug-in bundle intact. See [the guide](RAL-Guide.pdf) for paths.
 
-| Paczka | Platforma | Uwagi |
-|---|---|---|
-| windows-x64 | Windows x64 | W razie potrzeby zainstaluj Microsoft Visual C++ Redistributable x64. |
-| macos-arm64 | Mac z Apple Silicon | Wtyczki mają podpis ad hoc. Apple nie przeprowadził notaryzacji. |
-| linux-x64 | Linux x86-64 | Build z Ubuntu 24.04. Wymaga bibliotek systemowych, w tym OpenSSL 3. |
+## Verification
 
-Szczegóły instalacji są w instrukcji PDF. Serwer RAL uruchamia się osobno z kodu PHP zgodnie z [instrukcją wdrożenia](deployment.md).
+Compare the archive SHA-256 with the digest shown by GitHub. From the extracted RAL-v1.0 directory run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Inside macOS-Universal run the following to inspect the three executables.
 
-Corresponding-Source zawiera kod RAL z tagu i źródła bibliotek pobranych przez CMake. Opcjonalne paczki OpenSSL-Source odpowiadają wersjom OpenSSL użytym w danym wydaniu. Jeśli chcesz zbudować z rozpakowanych źródeł bibliotek, przekaż ich katalogi CMake:
+```sh
+for file in ral-server RAL.clap/Contents/MacOS/RAL RAL.vst3/Contents/MacOS/RAL; do
+  lipo "$file" -verify_arch x86_64 arm64
+done
+```
 
-\`\`\`sh
+## Source layout
+
+Extract Sources/RAL.tar.gz for the tagged project, Rust vendor directory and browser assets. Extract Plugin-dependencies.tar.gz for the C++ libraries. The separate OpenSSL source archive corresponds to the Windows dependency. RAL uses system OpenSSL on Linux and Apple system TLS on macOS.
+
+To use the bundled C++ source trees, run the following in the project directory with VENDOR set to the absolute path of the extracted C++ vendor folder.
+
+```sh
 cmake -S . -B build -DCMAKE_BUILD_TYPE=Release \
-  -DFETCHCONTENT_SOURCE_DIR_JUCE="$PWD/vendor/juce" \
-  -DFETCHCONTENT_SOURCE_DIR_CLAP_EXTENSIONS="$PWD/vendor/clap_extensions" \
-  -DFETCHCONTENT_SOURCE_DIR_IXWEBSOCKET="$PWD/vendor/ixwebsocket" \
-  -DFETCHCONTENT_SOURCE_DIR_OPUS="$PWD/vendor/opus" \
-  -DFETCHCONTENT_SOURCE_DIR_SAMPLERATE="$PWD/vendor/samplerate" \
-  -DFETCHCONTENT_SOURCE_DIR_JSON="$PWD/vendor/json"
+  -DFETCHCONTENT_SOURCE_DIR_JUCE="$VENDOR/juce" \
+  -DFETCHCONTENT_SOURCE_DIR_CLAP_EXTENSIONS="$VENDOR/clap_extensions" \
+  -DFETCHCONTENT_SOURCE_DIR_IXWEBSOCKET="$VENDOR/ixwebsocket" \
+  -DFETCHCONTENT_SOURCE_DIR_OPUS="$VENDOR/opus" \
+  -DFETCHCONTENT_SOURCE_DIR_SAMPLERATE="$VENDOR/samplerate" \
+  -DFETCHCONTENT_SOURCE_DIR_JSON="$VENDOR/json"
 cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
-\`\`\`
+```
 
-Wymagania platformowe są opisane w [instrukcji wdrożenia](deployment.md). Build wydania na Windows i macOS używa OPENSSL_USE_STATIC_LIBS=TRUE. Plik SHA256SUMS umożliwia sprawdzenie pobranych paczek.
+For an offline Rust build, use Cargo source replacement from the extracted RAL directory.
+
+```sh
+cargo --config 'source.crates-io.replace-with="vendored"' \
+  --config 'source.vendored.directory="vendor"' \
+  build --manifest-path standalone/Cargo.toml --release --locked --offline
+```
+
+## Release process
+
+The native workflows create tested plug-in and server artifacts. The distribution workflow checks that the tagged sources match successful master builds before packaging them. It stages a draft for checksum and archive verification before publication.

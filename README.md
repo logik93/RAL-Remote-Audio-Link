@@ -1,54 +1,44 @@
 # RAL · Remote Audio Link
 
-RAL to insert stereo VST3 i CLAP, który przepuszcza sygnał w DAW bez zmian i wysyła jego kopię do odbiorców w przeglądarce. Nadawca wybiera Opus 128, 192 lub 256 kb/s albo PCM Float32. Serwer w Rust łączy panel, odtwarzacz, SQLite i relay WSS w jednym programie.
+**By wavelogik** · Send a stereo mix from your DAW to a browser. Insert RAL on a track or master bus, start streaming and share a listener link. The original DAW signal passes through unchanged.
 
-## RAL Server dla Windows, Linux i macOS
+[Download RAL v1.0](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/download/v1.0/RAL-v1.0.zip) · [Illustrated guide](docs/RAL-Guide.pdf) · [Build from source](docs/deployment.md) · [Protocol](docs/architecture.md)
 
-[Paczki serwera](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/server-0.2.0-rc.1) · [Instrukcja serwera PDF](docs/RAL-Server-PL.pdf) · [Wtyczki VST3 i CLAP](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/v0.1.0-rc.4)
+## One download for the studio and the server
 
-1. Rozpakuj ZIP. Uruchom `./ral-server --init` lub w PowerShell `.\ral-server.exe --init`.
-2. W [ral.toml](standalone/ral.example.toml) ustaw domenę, porty, ścieżki do certyfikatu PEM z łańcuchem i klucza. Otwórz publiczny port TCP, domyślnie 443. Instrukcja PDF zawiera konfigurację systemd na Debianie.
-3. Uruchom program bez argumentów. Wejdź na swój adres HTTPS, przepisz kod z konsoli i utwórz konto. Wygeneruj token do wtyczki. Słuchaczowi wyślij tylko link.
+| Folder | Platform | Included |
+|---|---|---|
+| Windows-x64 | Windows x64 | VST3, CLAP, ral-server.exe |
+| macOS-Universal | Intel and Apple Silicon | Universal 2 VST3, CLAP and ral-server |
+| Linux-x64 | Linux x86-64 | VST3, CLAP, ral-server |
 
-### Panel nadawcy
+The studio and server can run on different operating systems. Each server executable embeds the dashboard, browser player, SQLite, HTTPS and WebSocket relay. Bring a domain and a matching certificate and private key in PEM format. The Mac binaries have ad hoc signatures and are not notarized. The Linux plug-ins require OpenSSL 3.
 
-![Panel RAL Server z aktywną transmisją, sesjami i tokenami](docs/images/server-panel.png)
+## First stream
 
-### Odsłuch w przeglądarce
+1. Extract the ZIP. In the server folder for your OS run `./ral-server --init` or `.\ral-server.exe --init` in PowerShell. Edit [ral.toml](standalone/ral.example.toml). Point DNS at the server and allow inbound TCP on the public port.
+2. Start the server without arguments. Open the public HTTPS address. Enter the first account code printed in the terminal, then create an API token.
+3. Install either plug-in format and rescan your DAW. Add RAL to a stereo track. Enter the HTTPS address and token, name your session and click **Start streaming**.
+4. Send **Copy listener link** to your listener. Keep the token private. The listener opens the link and clicks **Play**.
 
-![Odbiór transmisji PCM w przeglądarce](docs/images/server-player.png)
+### Studio insert
 
-### Kompilacja serwera ze źródeł
+![RAL plug-in by wavelogik with quality selector and stream controls](docs/images/plugin.png)
 
-Użyj Rust 1.94.0, narzędzi C dla wbudowanego SQLite oraz Node.js 22 z npm. Polecenia wykonaj w katalogu repozytorium.
+Opus at 128, 192 or 256 kb/s saves bandwidth. Stereo PCM float32 preserves uncompressed samples in transport. The browser or device may resample the signal.
 
-```sh
-npm ci --prefix server
-npm run build --prefix server
-cargo build --manifest-path standalone/Cargo.toml --release --locked
-cargo test --manifest-path standalone/Cargo.toml --release --locked
-```
+### Broadcaster dashboard
 
-Program powstaje w `standalone/target/release`. Test z Chromium na Linuksie uruchom w katalogu standalone poleceniem `python smoke.py target/release/ral-server` z pakietami playwright, websockets 16 i narzędziem openssl. W środowisku produkcyjnym potrzebujesz tylko programu, konfiguracji, certyfikatu i klucza oraz miejsca na bazę.
+![Sessions, listener counts, access settings and token management](docs/images/server-panel.png)
 
-## Wtyczka i alternatywny serwer PHP
+### Browser player
 
-[Ilustrowana instrukcja instalacji i obsługi](docs/manual.md) prowadzi od kompilacji do pierwszej transmisji. Dostępna jest też [wersja PDF](docs/RAL-instrukcja.pdf). [Projekt](docs/architecture.md) opisuje protokół i granicę real-time. [Wdrożenie i testy](docs/deployment.md) zawierają szczegóły dla administratora.
+![A live PCM stream in the RAL browser player](docs/images/server-player.png)
 
-```sh
-cmake -S . -B build -DCMAKE_BUILD_TYPE=Release
-cmake --build build --config Release --parallel
-ctest --test-dir build -C Release --output-on-failure
-```
+## Documentation
 
-Wymagania lokalne to kompilator C++20, CMake 3.22 lub nowszy, Git i OpenSSL. Alternatywny wariant serwera PHP wymaga PHP 8.2+, PDO SQLite, Composer, Node.js do przygotowania dekodera WASM oraz Caddy lub równoważnego proxy HTTPS/WSS.
-
-## Stan wydania
-
-Transmisja jest stereofoniczna. RTT wskazuje czas obiegu między klientem i relayem. Docelowe opóźnienie od DAW do głośnika wymaga pomiaru na docelowym łączu i urządzeniach. PCM jest nieskompresowany w transporcie. Przeglądarka, system i interfejs audio mogą przeliczać częstotliwość, regulować poziom lub obcinać próbki spoza zakresu wyjścia.
-
-Gotowe paczki VST3 i CLAP, instrukcję PDF oraz odpowiadające im źródła znajdziesz w [Releases](https://github.com/logik93/RAL-Remote-Audio-Link-/releases). Rozpakuj paczkę dla swojego systemu i skopiuj wybrany format do katalogu wtyczek DAW. Po lokalnej kompilacji oba formaty znajdziesz w build/RAL_artefacts.
-
-## Licencja
-
-RAL jest dostępny na licencji [AGPL-3.0-only](LICENSE). [Informacje o zależnościach](NOTICE.md) opisują warunki dołączonych komponentów.
+- [Installation and controls](docs/manual.md)
+- [Server configuration, Debian service and troubleshooting](docs/RAL-Guide.pdf)
+- [Packaging and source archives](docs/binary-release.md)
+- [Alternative PHP deployment](docs/stage-3.md)
+- [AGPLv3 and third-party notices](NOTICE.md)

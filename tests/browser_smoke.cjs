@@ -14,15 +14,15 @@ async function main() {
         const owner = await browser.newPage();
         await owner.goto(origin);
         await owner.getByLabel('E-mail').fill('audio-' + Date.now() + '@example.test');
-        await owner.getByLabel('Hasło', {exact: true}).fill('local-test-password');
-        await owner.getByRole('button', {name: 'Utwórz konto'}).click();
-        await owner.getByLabel('Nazwa').fill('Studio testowe');
-        await owner.getByLabel('Hasło (opcjonalne)', {exact: true}).fill('dial-tone');
-        await owner.getByLabel('Wygasa po').selectOption('1');
-        await owner.getByRole('button', {name: 'Utwórz sesję'}).click();
-        const link = await owner.getByRole('link', {name: 'Link odsłuchu'}).getAttribute('href');
+        await owner.getByLabel('Password', {exact: true}).fill('local-test-password');
+        await owner.getByRole('button', {name: 'Create account'}).click();
+        await owner.getByLabel('Name').fill('Test studio');
+        await owner.getByLabel('Password (optional)', {exact: true}).fill('dial-tone');
+        await owner.getByLabel('Expires after').selectOption('1');
+        await owner.getByRole('button', {name: 'Create session'}).click();
+        const link = await owner.getByRole('link', {name: 'Listener link'}).getAttribute('href');
         const id = (await owner.locator('article p').first().textContent()).match(/ID (\d+)/)[1];
-        await owner.getByRole('button', {name: 'Utwórz token'}).click();
+        await owner.getByRole('button', {name: 'Create token'}).click();
         const token = await owner.locator('code').textContent();
         const response = await owner.request.post(origin + '/api/sessions/' + id + '/publish-ticket', {
             headers: {authorization: 'Bearer ' + token},
@@ -47,24 +47,24 @@ async function main() {
         listener.on('pageerror', error => errors.push(error.message));
         await listener.goto(link);
         assert.equal(await listener.evaluate(() => document.documentElement.scrollWidth), 390);
-        await listener.getByLabel('Hasło sesji').fill('wrong');
-        await listener.getByRole('button', {name: 'Odtwarzaj'}).click();
-        await listener.getByText('Sprawdź hasło sesji.').waitFor();
-        await listener.getByLabel('Hasło sesji').fill('dial-tone');
-        await listener.getByRole('button', {name: 'Odtwarzaj'}).click();
-        await listener.getByText('Oczekiwanie na nadawcę').waitFor();
+        await listener.getByLabel('Session password').fill('wrong');
+        await listener.getByRole('button', {name: 'Play'}).click();
+        await listener.getByText('Check the session password.').waitFor();
+        await listener.getByLabel('Session password').fill('dial-tone');
+        await listener.getByRole('button', {name: 'Play'}).click();
+        await listener.getByText('Waiting for the broadcaster').waitFor();
 
         const second = await browser.newPage();
         await second.goto(link);
-        await second.getByLabel('Hasło sesji').fill('dial-tone');
-        await second.getByRole('button', {name:'Odtwarzaj'}).click();
-        await second.getByText('Oczekiwanie na nadawcę').waitFor();
+        await second.getByLabel('Session password').fill('dial-tone');
+        await second.getByRole('button', {name:'Play'}).click();
+        await second.getByText('Waiting for the broadcaster').waitFor();
         const startedAt = performance.now();
 
         const quality = process.env.RAL_TEST_CODEC || 'pcm';
         publisher = spawn(probe, [origin.replace('https://', 'wss://') + '/ws', ticket, cert, quality]);
         const exit = once(publisher, 'exit');
-        await listener.getByText('Na żywo', {exact: true}).waitFor();
+        await listener.getByText('Live', {exact: true}).waitFor();
         await listener.waitForFunction(() => {
             const {analyser, rate} = window.testSignal;
             const bins = new Float32Array(analyser.frequencyBinCount);
@@ -73,9 +73,9 @@ async function main() {
             return Math.abs(peak * rate / analyser.fftSize - 440) < 15 && bins[peak] > -50;
         }, null, {timeout: 3000});
         const loopback = Math.round(performance.now() - startedAt);
-        await second.getByText('Na żywo', {exact:true}).waitFor();
-        await listener.getByRole('button', {name: 'Pauza'}).click();
-        await listener.getByText('Wstrzymano', {exact: true}).waitFor();
+        await second.getByText('Live', {exact:true}).waitFor();
+        await listener.getByRole('button', {name: 'Pause'}).click();
+        await listener.getByText('Paused', {exact: true}).waitFor();
         assert.equal((await exit)[0], 0);
         const closeCode = await listener.evaluate(ticket => new Promise((resolve, reject) => {
             const replay = new WebSocket('wss://' + location.host + '/ws', 'ral.v1');
@@ -85,7 +85,7 @@ async function main() {
         }), ticket);
         assert.equal(closeCode, 1008);
         await owner.goto(origin);
-        await owner.getByRole('button', {name: 'Zamknij'}).click();
+        await owner.getByRole('button', {name: 'Close'}).click();
         assert.equal((await owner.request.get(link)).status(), 404);
         if (process.env.RAL_TEST_API === '1') {
             const apiProbe = spawn(probe, [origin.replace('https://', 'wss://') + '/ws', token, cert, 'api']);
