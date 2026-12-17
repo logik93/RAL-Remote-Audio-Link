@@ -1,15 +1,15 @@
 :root {
     color-scheme: dark;
     font: 16px/1.5 system-ui, sans-serif;
-    color: #eef5f2;
-    background: #101513;
-    --panel: #1a2320;
-    --border: #35453e;
-    --accent: #c7f87c;
-    --muted: #adbbb3;
+    color: #e9eaf6;
+    background: #090a14;
+    --panel: #111323;
+    --border: #2f3354;
+    --accent: #16e6ff;
+    --muted: #a6adcc;
 }
 * { box-sizing: border-box; }
-body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 75% 0%, #243829, transparent 62%); }
+body { margin: 0; min-height: 100vh; background: radial-gradient(ellipse at 75% 0%, #252040, transparent 62%); }
 main { width: min(940px, calc(100% - 32px)); margin: auto; padding-bottom: 48px; }
 header { padding: 28px 0 42px; }
 a { color: var(--accent); }
@@ -19,13 +19,13 @@ h1, h2, p { margin: 0 0 16px; }
 h1 { font-size: clamp(2rem, 6vw, 3.4rem); line-height: 1.03; letter-spacing: -.065em; overflow-wrap: anywhere; }
 h2 { font-size: 1.2rem; }
 p { color: var(--muted); }
-section { border: 1px solid var(--border); border-radius: 22px; background: var(--panel); padding: clamp(20px, 4vw, 34px); margin-bottom: 18px; }
+section { border: 1px solid var(--border); border-radius: 12px; background: var(--panel); padding: clamp(20px, 4vw, 34px); margin-bottom: 18px; }
 .player { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1fr); padding: 0; overflow: hidden; min-height: 350px; }
 .content { padding: clamp(24px, 5vw, 48px); align-self: center; }
 .art {
     min-height: 190px;
-    background: radial-gradient(ellipse at 35% 45%, transparent 10%, #151d1990 68%),
-      repeating-radial-gradient(ellipse at 26% 58%, #b1db69 0 2px, #274136 3px 12px, #203b33 13px 20px);
+    background: radial-gradient(ellipse at 35% 45%, transparent 10%, #0a0b19a0 68%),
+      repeating-radial-gradient(ellipse at 26% 58%, #13ddff 0 2px, #24214c 3px 12px, #161735 13px 20px);
 }
 .eyebrow, .detail { font: 600 .72rem/1.55 ui-monospace, monospace; letter-spacing: .10em; }
 .eyebrow { color: var(--accent); }
@@ -38,13 +38,13 @@ article p { margin: 4px 0 0; }
 article strong, code { overflow-wrap: anywhere; }
 label { display: block; margin: 12px 0; color: var(--muted); font-size: .88rem; }
 input, select, button { font: inherit; }
-input:not([type=hidden]):not([type=checkbox]), select { display: block; width: 100%; padding: 10px 12px; margin-top: 4px; background: #101513; color: inherit; border: 1px solid var(--border); border-radius: 8px; }
+input:not([type=hidden]):not([type=checkbox]), select { display: block; width: 100%; padding: 10px 12px; margin-top: 4px; background: #1d2039; color: #e9eaf6; border: 1px solid var(--border); border-radius: 8px; }
 input[type=range] { accent-color: var(--accent); padding-inline: 0; }
 .volume { margin-top: 22px; }
-button { cursor: pointer; border: 1px solid transparent; background: var(--accent); color: #14200f; border-radius: 99px; padding: 9px 16px; font-size: .88rem; font-weight: 700; }
-button.secondary { background: transparent; color: #eef5f2; border-color: #50605a; }
+button { cursor: pointer; border: 1px solid transparent; background: #15435d; color: var(--accent); border-color: #04cce8; border-radius: 6px; padding: 9px 16px; font-size: .88rem; font-weight: 700; }
+button.secondary { background: #1d2039; color: #e9eaf6; border-color: #43476b; }
 button:disabled { opacity: .46; cursor: default; }
-:focus-visible { outline: 2px solid #fff; outline-offset: 3px; }
+:focus-visible { outline: 2px solid #8a80ff; outline-offset: 3px; }
 @media (max-width: 650px) {
     header { padding-bottom: 24px; }
     .player, .grid { grid-template-columns: 1fr; }
@@ -53,3 +53,8 @@ button:disabled { opacity: .46; cursor: default; }
 details { margin-bottom: 14px; color: var(--muted); font-size: .88rem; }
 summary { cursor: pointer; }
 details form { padding: 2px 0 8px; }
+.brand { display: flex; align-items: center; }
+.brand small { margin-left: auto; font-size: .85rem; color: #9389ff; letter-spacing: .03em; }
+button:not(:disabled):hover { background: #224e70; color: #fff; }
+input[type=range] { accent-color: #887bff; }
+@media (max-width: 380px) { .brand span { display: none; } }

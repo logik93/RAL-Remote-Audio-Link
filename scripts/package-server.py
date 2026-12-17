@@ -6,7 +6,7 @@ import os
 version = os.environ['TAG'].removeprefix('server-')
 source = Path('source')
 modules = source / 'server/node_modules'
-for platform in ('linux-x64','windows-x64','macos-arm64','macos-x64'):
+for platform in ('linux-x64','windows-x64','macos-universal'):
     name = 'ral-server.exe' if platform.startswith('windows') else 'ral-server'
     binary = Path('native', 'ral-server-' + platform, name)
     if binary.stat().st_size < 1_000_000:

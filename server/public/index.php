@@ -52,10 +52,10 @@ function throttle(PDO $db, string $scope, int $limit): void
 }
 function page(string $title, string $body, bool $player = false): void
 {
-    echo '<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">';
+    echo '<!doctype html><html lang="pl"><meta charset="utf-8"><meta name="author" content="wavelogik"><meta name="viewport" content="width=device-width, initial-scale=1">';
     echo '<title>' . esc($title) . ' · RAL</title><link rel="stylesheet" href="/style.css">';
     if ($player) echo '<script defer src="/player.js"></script>';
-    echo '<body><main><header><a class="brand" href="/">RAL <span>Remote Audio Link</span></a></header>', $body, '</main></body></html>';
+    echo '<body><main><header><a class="brand" href="/">RAL <span>Remote Audio Link</span><small>wavelogik</small></a></header>', $body, '</main></body></html>';
 }
 
 if ($method === 'POST' && ($path === '/api/sessions' ||

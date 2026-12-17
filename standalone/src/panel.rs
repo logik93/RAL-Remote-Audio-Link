@@ -7,10 +7,10 @@ use axum::{
 use maud::{DOCTYPE, Markup, html};
 use rusqlite::Result;
 fn page(body: Markup) -> Response {
-    Html(html!{(DOCTYPE) html lang="pl"{head{meta charset="utf-8";meta name="viewport" content="width=device-width, initial-scale=1";title{"RAL · Remote Audio Link"} link rel="stylesheet" href="/style.css";}body{main{
-header{a.brand href="/"{"RAL" span{"Remote Audio Link"}}}
+    Html(html!{(DOCTYPE) html lang="pl"{head{meta charset="utf-8";meta name="author" content="wavelogik";meta name="viewport" content="width=device-width, initial-scale=1";title{"RAL · Remote Audio Link"} link rel="stylesheet" href="/style.css";}body{main{
+header{a.brand href="/"{"RAL" span{"Remote Audio Link"} small{"wavelogik"}}}
 (body)
-a.detail href="https://github.com/logik93/RAL-Remote-Audio-Link-/tree/server-0.2.0-rc.1"{"Kod źródłowy · AGPLv3"}
+a.detail href="https://github.com/logik93/RAL-Remote-Audio-Link-/tree/v1.0"{"Kod źródłowy · AGPLv3"}
 }}}}.into_string()).into_response()
 }
 fn home(cookie: &str) -> Response {

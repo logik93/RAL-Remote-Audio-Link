@@ -157,7 +157,7 @@ async fn main() -> anyhow::Result<()> {
     let listener = std::net::TcpListener::bind(addr)?;
     listener.set_nonblocking(true)?;
     println!(
-        "RAL Server {} | {} | {}",
+        "RAL Server {} · wavelogik | {} | {}",
         env!("CARGO_PKG_VERSION"),
         app.origin,
         addr
