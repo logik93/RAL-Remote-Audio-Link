@@ -3,7 +3,6 @@ on:
   push:
     branches: ['**']
     paths: ['standalone/**', 'server/public/**', 'server/src/schema.sql', '.github/workflows/server.yml']
-    tags: ['server-*']
   pull_request:
 permissions:
   contents: read

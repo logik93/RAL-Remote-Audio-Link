@@ -1,0 +1,57 @@
+name: Package RAL Server
+on:
+  push:
+    tags: ['server-*']
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: Existing server tag
+        required: true
+permissions:
+  actions: read
+  contents: write
+jobs:
+  package:
+    runs-on: ubuntu-24.04
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: ${{ inputs.tag || github.ref_name }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ inputs.tag || github.ref }}
+          fetch-depth: 0
+      - name: Locate matching native builds on master
+        id: builds
+        run: |
+          set -euo pipefail
+          [[ "$TAG" == "server-$(awk -F'"' '/^version/{print $2;exit}' standalone/Cargo.toml)" ]]
+          for run in $(gh run list -w server.yml -b master --event push --status success --limit 15 --json databaseId,headSha --jq '.[]|[.databaseId,.headSha]|join(":")'); do
+            sha=${run#*:}
+            if git merge-base --is-ancestor "$sha" HEAD && git diff --quiet "$sha" HEAD -- standalone/src standalone/Cargo.toml standalone/Cargo.lock standalone/ral.example.toml server; then
+              echo "run=${run%:*}" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          done
+          echo "No matching successful native build on master"
+          exit 1
+      - uses: actions/download-artifact@v4
+        with:
+          github-token: ${{ github.token }}
+          run-id: ${{ steps.builds.outputs.run }}
+          path: native
+          pattern: ral-server-*
+      - name: Package native executables and corresponding sources
+        run: |
+          set -euo pipefail
+          mkdir source release
+          git archive HEAD | tar -x -C source
+          npm ci --prefix source/server
+          npm run build --prefix source/server
+          cargo vendor --locked --manifest-path standalone/Cargo.toml source/vendor > /dev/null
+          python scripts/package-server.py
+          cp docs/RAL-Server-PL.pdf release/
+          tar -czf release/RAL-Server-Source.tar.gz source
+          cd release
+          sha256sum *.zip *.tar.gz *.pdf > SHA256SUMS
+          gh release create "$TAG" --verify-tag --draft --prerelease --title "RAL Server ${TAG#server-} · Rust" --notes-file ../docs/server-release.md *.zip *.pdf *.tar.gz SHA256SUMS
