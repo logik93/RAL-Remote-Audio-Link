@@ -1,6 +1,5 @@
 """Package tested RAL targets and their corresponding source trees."""
 import argparse
-import io
 from pathlib import Path
 import re
 import shutil
@@ -35,7 +34,7 @@ def binary(build, output, stem, platform):
             shutil.copytree(clap, root / clap.name, symlinks=True)
         else:
             shutil.copy2(clap, root / clap.name)
-        for file in ("LICENSE", "NOTICE.md", "docs/RAL-instrukcja.pdf"):
+        for file in ("LICENSE",):
             shutil.copy2(ROOT / file, root / Path(file).name)
         licenses = root / "licenses"
         licenses.mkdir()
@@ -44,7 +43,7 @@ def binary(build, output, stem, platform):
             for file in files:
                 label = dependency + "-" + file.replace("/", "-")
                 shutil.copyfile(build / "_deps" / (dependency + "-src") / file, licenses / label)
-        if platform.startswith(("macos", "windows")):
+        if platform.startswith("windows"):
             include = re.search(r"^OPENSSL_INCLUDE_DIR:PATH=(.+)$",
                                 (build / "CMakeCache.txt").read_text(), re.M).group(1).strip()
             header = (Path(include) / "openssl" / "opensslv.h").read_text()
@@ -61,8 +60,10 @@ def binary(build, output, stem, platform):
             (licenses / "OpenSSL-Source.txt").write_text(source.name + "\n")
         if platform.startswith("macos"):
             for plugin in (root / vst.name, root / clap.name):
+                executable, = (plugin / "Contents" / "MacOS").iterdir()
+                subprocess.run(["lipo", str(executable), "-verify_arch", "arm64", "x86_64"], check=True)
                 subprocess.run(["codesign", "--force", "--sign", "-", str(plugin)], check=True)
-                subprocess.run(["codesign", "--verify", "--strict", str(plugin)], check=True)
+                subprocess.run(["codesign", "--verify", "--strict", "--all-architectures", str(plugin)], check=True)
             subprocess.run(["ditto", "-c", "-k", "--keepParent", str(root),
                             str(output / f"{stem}.zip")], check=True)
         else:
@@ -74,13 +75,7 @@ def binary(build, output, stem, platform):
 
 def source(build, output, version):
     stem = f"RAL-{version}-Corresponding-Source"
-    project = subprocess.check_output(["git", "archive", "HEAD"], cwd=ROOT)
     with tarfile.open(output / f"{stem}.tar.gz", "w:gz") as archive:
-        with tarfile.open(fileobj=io.BytesIO(project)) as tracked:
-            for member in tracked:
-                payload = tracked.extractfile(member) if member.isfile() else None
-                member.name = f"{stem}/{member.name}"
-                archive.addfile(member, payload)
         for dependency in DEPENDENCIES:
             path = build / "_deps" / (dependency + "-src")
             if not path.is_dir():
@@ -93,11 +88,10 @@ parser = argparse.ArgumentParser(description=__doc__)
 parser.add_argument("build", type=Path)
 parser.add_argument("output", type=Path)
 parser.add_argument("version")
-parser.add_argument("platform", choices=("linux-x64", "windows-x64", "macos-arm64"))
+parser.add_argument("platform", choices=("linux-x64", "windows-x64", "macos-universal"))
 args = parser.parse_args()
 args.output = args.output.resolve()
 args.output.mkdir(parents=True, exist_ok=True)
 binary(args.build, args.output, f"RAL-{args.version}-{args.platform}", args.platform)
 if args.platform == "linux-x64":
     source(args.build, args.output, args.version)
-    shutil.copy2(ROOT / "docs/RAL-instrukcja.pdf", args.output)

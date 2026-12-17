@@ -131,8 +131,8 @@ public:
         quality_.setColour(juce::ComboBox::textColourId, ink);
         addAndMakeVisible(quality_);
         setupLabel(status_);
-        start_.setColour(juce::TextButton::buttonColourId, accent);
-        start_.setColour(juce::TextButton::textColourOffId, background);
+        start_.setColour(juce::TextButton::buttonColourId, juce::Colour(0xff15435d));
+        start_.setColour(juce::TextButton::textColourOffId, accent);
         copy_.setColour(juce::TextButton::buttonColourId, input);
         copy_.setColour(juce::TextButton::textColourOffId, ink);
         addAndMakeVisible(start_);
@@ -165,6 +165,8 @@ public:
         g.setColour(ink);
         g.setFont(juce::Font(juce::FontOptions(16.0f)));
         g.drawText("Remote Audio Link", 106, 19, getWidth()-132, 31, juce::Justification::centredLeft);
+        g.setColour(juce::Colour(0xff9389ff));
+        g.drawText("wavelogik", getWidth()-142, 19, 118, 31, juce::Justification::centredRight);
         g.setColour(border);
         g.drawHorizontalLine(68, 23.0f, static_cast<float>(getWidth()-23));
         const auto meter = juce::Rectangle<float>(24.0f, static_cast<float>(getHeight()-29),
@@ -174,7 +176,8 @@ public:
         g.drawText("INPUT LEVEL", 24, getHeight()-47, getWidth()-48, 14, juce::Justification::centredLeft);
         g.setColour(input);
         g.fillRoundedRectangle(meter, 3.0f);
-        g.setColour(accent);
+        g.setGradientFill(juce::ColourGradient(juce::Colour(0xff887bff), meter.getX(), meter.getY(),
+                                               accent, meter.getRight(), meter.getY(), false));
         g.fillRoundedRectangle(meter.withWidth(meter.getWidth()*meter_), 3.0f);
     }
 
@@ -257,8 +260,8 @@ private:
         repaint(24, getHeight()-30, getWidth()-48, 9);
     }
 
-    const juce::Colour background{0xff101513}, input{0xff222e28}, border{0xff425348},
-                       ink{0xffeef5f2}, muted{0xffadbbb3}, accent{0xffc7f87c};
+    const juce::Colour background{0xff090a14}, input{0xff1d2039}, border{0xff35395c},
+                       ink{0xffe9eaf6}, muted{0xffa6adcc}, accent{0xff16e6ff};
     Insert& insert_;
     juce::Label originLabel_, tokenLabel_, nameLabel_, status_;
     juce::TextEditor origin_, token_, name_;
