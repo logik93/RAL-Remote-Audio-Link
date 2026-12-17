@@ -1,4 +1,4 @@
-"""Assemble one ready-to-use ZIP per OS and a shared source archive."""
+"""Assemble one server ZIP, per-platform plug-ins and a shared source archive."""
 from hashlib import sha256
 from pathlib import Path
 import os
@@ -46,12 +46,16 @@ mit = (modules / 'simple-yenc/LICENSE').read_text().split('\n',1)[1]
     'opus-decoder and @wasm-audio-decoders/common\nCopyright 2021-2026 Ethan Halsall\n'+mit)
 
 
-def bundle(platform):
+def create_root(platform):
     root = Path(f'RAL-{tag}-{platform}')
     root.mkdir()
     for doc in ['LICENSE', 'NOTICE.md', 'docs/START-HERE.txt', 'docs/RAL-Guide.pdf']:
         shutil.copy(doc, root)
-    shutil.copytree(licenses, root / 'Licenses')
+    return root
+
+
+def bundle(platform, servers):
+    root = create_root('Plugins-' + platform)
     target = root / "Plugins"
     target.mkdir()
     artifact, = Path('plugins').glob(f'RAL-*-{platform}.zip')
@@ -59,9 +63,9 @@ def bundle(platform):
     package = Path('unpacked') / artifact.stem
     for fmt in ['RAL.clap', 'RAL.vst3']:
         shutil.move(package / fmt, target / fmt)
-    shutil.copytree(package / 'licenses', root / 'Licenses/Plugins')
+    shutil.copytree(package / 'licenses', root / 'Licenses')
     name = 'ral-server.exe' if platform == 'windows-x64' else 'ral-server'
-    server_dir = root / 'Server'
+    server_dir = servers / platform
     server_dir.mkdir()
     server = server_dir / name
     shutil.copy(Path('native', 'ral-server-' + platform, name), server)
@@ -87,6 +91,10 @@ def bundle(platform):
             if binary.stat().st_size < 100000:
                 raise ValueError(f'Unexpected file size: {binary}')
 
+    return pack(root)
+
+
+def pack(root):
     with (root / 'SHA256SUMS').open('w') as checks:
         for path in sorted(root.rglob('*')):
             if path.is_file() and path.name != 'SHA256SUMS':
@@ -100,12 +108,17 @@ def bundle(platform):
     with ZipFile(output) as package:
         if package.testzip():
             raise ValueError('ZIP integrity check failed')
-        if platform != 'windows-x64' and not (package.getinfo(str(server)).external_attr >> 16) & stat.S_IXUSR:
-            raise ValueError('Server lost its executable bit')
+        for entry in package.infolist():
+            if Path(entry.filename).name in ('ral-server', 'Start-Local.sh', 'Start-Local.command', 'RAL'):
+                if not (entry.external_attr >> 16) & stat.S_IXUSR:
+                    raise ValueError(f'Missing executable bit: {entry.filename}')
     return output
 
 
-files = [bundle(p) for p in ('linux-x64', 'windows-x64', 'macos-universal')]
+servers = create_root('Servers')
+shutil.copytree(licenses, servers / 'Licenses')
+files = [bundle(p, servers) for p in ('linux-x64', 'windows-x64', 'macos-universal')]
+files.append(pack(servers))
 cpp, = Path('plugins').glob('*Corresponding-Source.tar.gz')
 openssl, = Path('plugins').glob('OpenSSL-*-Source.tar.gz')
 sources = Path(f'RAL-{tag}-Sources.tar.gz')

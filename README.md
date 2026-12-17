@@ -2,21 +2,22 @@
 
 **By wavelogik** · Send a stereo mix from your DAW to a browser. Insert RAL on a track or master bus, start streaming and share a listener link. The original DAW signal passes through unchanged.
 
-[Release v1.1](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/v1.1) · [Illustrated guide](docs/RAL-Guide.pdf) · [Build from source](docs/deployment.md) · [Protocol](docs/architecture.md)
+[Release v1.1](https://github.com/logik93/RAL-Remote-Audio-Link/releases/tag/v1.1) · [Illustrated guide](docs/RAL-Guide.pdf) · [Build from source](docs/deployment.md) · [Protocol](docs/architecture.md)
 
 ## Choose your download
 
 | Platform | Bundle |
 |---|---|
-| Windows x64 | [VST3 + CLAP + server](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/download/v1.1/RAL-v1.1-windows-x64.zip) |
-| macOS Universal 2 · Intel and Apple Silicon | [VST3 + CLAP + server](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/download/v1.1/RAL-v1.1-macos-universal.zip) |
-| Linux x86-64 | [VST3 + CLAP + server](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/download/v1.1/RAL-v1.1-linux-x64.zip) |
+| All server platforms | [Servers · Windows, macOS and Linux](https://github.com/logik93/RAL-Remote-Audio-Link/releases/download/v1.1/RAL-v1.1-Servers.zip) |
+| Windows x64 | [VST3 + CLAP](https://github.com/logik93/RAL-Remote-Audio-Link/releases/download/v1.1/RAL-v1.1-Plugins-windows-x64.zip) |
+| macOS Universal 2 · Intel and Apple Silicon | [VST3 + CLAP](https://github.com/logik93/RAL-Remote-Audio-Link/releases/download/v1.1/RAL-v1.1-Plugins-macos-universal.zip) |
+| Linux x86-64 | [VST3 + CLAP](https://github.com/logik93/RAL-Remote-Audio-Link/releases/download/v1.1/RAL-v1.1-Plugins-linux-x64.zip) |
 
-Each ZIP includes launchers, configuration examples and an English PDF. The server embeds the dashboard, browser player, SQLite and WebSocket relay. Linux plug-ins require OpenSSL 3 and libsecret-1. Mac binaries have ad hoc signatures without notarization. Windows files are unsigned.
+Each ZIP includes an English PDF. The Servers ZIP includes launchers and configuration examples for each platform. The server embeds the dashboard, browser player, SQLite and WebSocket relay. Linux plug-ins require OpenSSL 3 and libsecret-1. Mac binaries have ad hoc signatures without notarization. Windows files are unsigned.
 
 ## First stream without a certificate
 
-1. Extract the ZIP and open **Server**. Run **Start-Local.cmd** (Windows), **Start-Local.command** (Mac) or **./Start-Local.sh** (Linux). You can also run the server executable with `--local`.
+1. Extract **Servers** and open your operating system’s folder. Run **Start-Local.cmd** (Windows), **Start-Local.command** (Mac) or **./Start-Local.sh** (Linux). You can also run the server executable with `--local`.
 2. Open **http://127.0.0.1:8080** on this computer. Use the first account code printed in the terminal and create a token.
 3. Install either format from **Plugins**. Rescan your DAW, add RAL and enter the same URL, token and session name. Click **Start streaming**.
 4. Use **Copy listener link** and click **Play** in a browser on the same computer.

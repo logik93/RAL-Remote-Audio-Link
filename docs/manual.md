@@ -4,7 +4,7 @@ See the [illustrated PDF](RAL-Guide.pdf) for screenshots, port forwarding and a 
 
 ## Install the plug-in
 
-Download the [v1.1 bundle](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/v1.1) for the DAW computer. Extract it and copy the entire RAL.vst3 or RAL.clap from Plugins into the matching directory.
+Download the [v1.1 plug-in ZIP](https://github.com/logik93/RAL-Remote-Audio-Link/releases/tag/v1.1) for the DAW computer. Extract it and copy the entire RAL.vst3 or RAL.clap from Plugins into the matching directory.
 
 | Platform | VST3 | CLAP |
 |---|---|---|
@@ -16,7 +16,7 @@ Rescan the plug-ins in your DAW. Insert RAL by wavelogik on a stereo track or ma
 
 ## Certificate-free mode
 
-For a same-machine test, run the launcher in Server or use `./ral-server --local` (PowerShell `.\ral-server.exe --local`). It uses http://127.0.0.1:8080, ignores configuration files and creates ral-local.sqlite in the working directory. Loopback links work only on this computer.
+For a same-machine test, extract the Servers ZIP and run the launcher in your platform folder or use `./ral-server --local` (PowerShell `.\ral-server.exe --local`). It uses http://127.0.0.1:8080, ignores configuration files and creates ral-local.sqlite in the working directory. Loopback links work only on this computer.
 
 To listen on another device in a trusted LAN, edit ral.local.toml. Replace both occurrences of 127.0.0.1 with the same private IPv4 address assigned to the server, e.g. 192.168.1.50. Run `./ral-server ral.local.toml` and enter http://192.168.1.50:8080 in the plug-in and browser. Only allow the local subnet through your firewall. The server requires matching local and advertised ports. Public addresses, DNS names and wildcard binds are rejected in HTTP mode.
 

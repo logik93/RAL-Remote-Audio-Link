@@ -14,14 +14,14 @@ section:nth-of-type(3),section:nth-of-type(4),section:nth-of-type(7){font-size:1
 <h1>From your DAW to<br>a browser in one link</h1>
 <p>RAL sends a stereo mix to listeners while your local audio passes through unchanged. The studio and server can run on different computers. A listener only needs a browser and a private link.</p>
 <div class="flow">DAW + RAL   →   WSS   →   RAL Server   →   WSS   →   Browser</div>
-<h2>1 &nbsp; Extract your system’s ZIP</h2>
-<p>Get the archive from <a href="https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/v1.1">GitHub Releases</a>. Compare its SHA-256 with the digest shown by GitHub. Extract the entire archive before starting the server or moving a plug-in.</p>
-<pre>Windows      Get-FileHash .\RAL-v1.1-windows-x64.zip -Algorithm SHA256
-Linux        sha256sum RAL-v1.1-linux-x64.zip
-macOS        shasum -a 256 RAL-v1.1-macos-universal.zip</pre>
-<aside>For a quick test without a certificate, open <b>Server</b> and run <b>Start-Local</b>. Follow page 9. The Mac download supports Intel and Apple Silicon.</aside>
+<h2>1 &nbsp; Choose your downloads</h2>
+<p>Get Servers for hosting and Plugins for your DAW from <a href="https://github.com/logik93/RAL-Remote-Audio-Link/releases/tag/v1.1">GitHub Releases</a>. Compare its SHA-256 with the digest shown by GitHub. Extract the entire archive before starting the server or moving a plug-in.</p>
+<pre>Windows      Get-FileHash .\RAL-v1.1-Servers.zip -Algorithm SHA256
+Linux        sha256sum RAL-v1.1-Plugins-linux-x64.zip
+macOS        shasum -a 256 RAL-v1.1-Servers.zip</pre>
+<aside>For a quick test without a certificate, open your OS folder in <b>Servers</b> and run <b>Start-Local</b>. Follow page 9. The Mac download supports Intel and Apple Silicon.</aside>
 <h2>2 &nbsp; Configure a public HTTPS server</h2>
-<p>Open a terminal in the private Server folder. Use PowerShell on Windows.</p>
+<p>Open a terminal in the server’s OS folder. Use PowerShell on Windows.</p>
 <pre>Windows      .\ral-server.exe --init
 Linux/macOS  chmod +x ral-server
              ./ral-server --init</pre>
@@ -151,12 +151,12 @@ CLAP   ~/.clap</pre>
 <section><header>RAL / LOCAL MODE <span>HTTP + WS</span></header>
 <h1>Test without a certificate</h1>
 <h2>One computer</h2>
-<p>Extract the ZIP to a writable private folder. From Server, run Start-Local.cmd on Windows, Start-Local.command on macOS or ./Start-Local.sh on Linux. Alternatively, start the executable as a regular user in a terminal.</p>
+<p>Extract the ZIP to a writable private folder. In the Servers ZIP’s extracted folder for your OS, run Start-Local.cmd on Windows, Start-Local.command on macOS or ./Start-Local.sh on Linux. Alternatively, start the executable as a regular user in a terminal.</p>
 <pre>Windows      .\ral-server.exe --local
 Linux/macOS  ./ral-server --local</pre>
 <p>Keep the terminal open. Go to <b>http://127.0.0.1:8080</b> and follow pages 5–8. Enter that same URL in the plug-in. The listener link works only on this computer. Stop with Ctrl+C. This mode ignores ral.toml and keeps accounts in ral-local.sqlite in the working directory.</p>
 <h2>Other devices on a trusted LAN</h2>
-<p>Stop the local launcher. Edit <b>ral.local.toml</b> in Server. Replace both addresses with the server’s actual private IPv4 address. Match both ports. Keep the remaining settings.</p>
+<p>Stop the local launcher. Edit <b>ral.local.toml</b> in that folder. Replace both addresses with the server’s actual private IPv4 address. Match both ports. Keep the remaining settings.</p>
 <pre>tls = false
 domain = "192.168.1.50"
 listen = "192.168.1.50:8080"

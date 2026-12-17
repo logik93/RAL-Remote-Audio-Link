@@ -1,13 +1,13 @@
 # Release contents
 
-Choose one v1.1 ZIP for Windows x64, Linux x64 or macOS Universal 2. Each contains Plugins, Server, two example configurations, a local launcher, an English guide and third-party notices. Keep each plug-in bundle intact.
+The Servers ZIP contains Windows x64, Linux x64 and macOS Universal 2 folders with launchers and configuration examples. Each platform has a separate VST3 + CLAP ZIP. All four include the guide and notices. Keep each plug-in bundle intact.
 
 ## Verification
 
-Compare the archive SHA-256 with the digest shown by GitHub. From the extracted bundle directory run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. To inspect the Mac executables run the following.
+Compare the archive SHA-256 with the digest shown by GitHub. From the extracted bundle directory run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. To inspect the Mac executables from the parent directory of both extracted archives run the following.
 
 ```sh
-for file in Server/ral-server Plugins/RAL.clap/Contents/MacOS/RAL Plugins/RAL.vst3/Contents/MacOS/RAL; do
+for file in RAL-v1.1-Servers/macos-universal/ral-server RAL-v1.1-Plugins-macos-universal/Plugins/RAL.*/Contents/MacOS/RAL; do
   lipo "$file" -verify_arch x86_64 arm64
 done
 ```

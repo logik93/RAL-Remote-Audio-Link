@@ -6,13 +6,16 @@ on:
     inputs:
       screenshot_run:
         description: Build RAL run ID to refresh the editor screenshot on master
-        required: true
+        required: false
+      repack_tag:
+        description: Stage new ZIP names for an existing release from matching native builds
+        required: false
 permissions:
   actions: read
   contents: write
 jobs:
   screenshot:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master'
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/master' && inputs.screenshot_run && !inputs.repack_tag
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -42,11 +45,11 @@ jobs:
           git diff --cached --quiet || git commit -m "Refresh the editor screenshot from the tested Linux build"
           git push origin HEAD:master
   distribution:
-    if: github.event_name == 'push'
+    if: github.event_name == 'push' || (github.ref == 'refs/heads/master' && inputs.repack_tag && !inputs.screenshot_run)
     runs-on: ubuntu-24.04
     env:
       GH_TOKEN: ${{ github.token }}
-      TAG: ${{ github.ref_name }}
+      TAG: ${{ inputs.repack_tag || github.ref_name }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -55,6 +58,11 @@ jobs:
         id: builds
         run: |
           set -euo pipefail
+          if [[ "$GITHUB_EVENT_NAME" == workflow_dispatch ]]; then
+            [[ "$TAG" =~ ^v[0-9]+([.][0-9]+)+$ ]]
+            git diff --exit-code "$TAG" HEAD -- plugin CMakeLists.txt standalone server deploy licenses
+            gh release download "$TAG" -p "RAL-$TAG-Sources.tar.gz" -D original
+          fi
           match_build() {
             local workflow=$1
             shift
@@ -97,8 +105,21 @@ jobs:
           python -m venv verify-env
           verify-env/bin/pip install websockets==16.0
           verify-env/bin/python scripts/verify-stream.py native/ral-server-linux-x64/ral-server plugins/ral_probe
-      - name: Assemble and verify the three platform bundles
+      - name: Assemble and verify the server archive and three plug-in bundles
         run: python scripts/distribution.py
+      - name: Upload new ZIPs and verify downloads before replacing checksums
+        if: github.event_name == 'workflow_dispatch'
+        run: |
+          set -euo pipefail
+          mv original/*.tar.gz .
+          sha256sum RAL-*.zip RAL-*-Sources.tar.gz > SHA256SUMS
+          gh release upload "$TAG" RAL-*.zip
+          for asset in RAL-*.zip; do
+            gh release download "$TAG" -p "$asset" -D verify
+            cmp "$asset" "verify/$asset"
+          done
+          gh release upload "$TAG" SHA256SUMS --clobber
       - name: Stage for release verification
+        if: github.event_name == 'push'
         run: |
           gh release create "$TAG" --verify-tag --draft --title "RAL $TAG · wavelogik" --notes-file docs/release.md RAL-*.zip RAL-*-Sources.tar.gz SHA256SUMS

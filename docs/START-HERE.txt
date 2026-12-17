@@ -1,9 +1,9 @@
 RAL 1.1  /  Remote Audio Link  /  wavelogik
 
-Extract this entire ZIP first. Open RAL-Guide.pdf for illustrated instructions.
+For hosting, extract the Servers ZIP. For your DAW, extract its Plugins ZIP. Open RAL-Guide.pdf for illustrated instructions.
 
 FIRST TEST ON ONE COMPUTER (no certificate)
-1. Open Server and run Start-Local.cmd on Windows, Start-Local.command on
+1. In Servers, open the folder for your OS and run Start-Local.cmd on Windows, Start-Local.command on
    macOS, or ./Start-Local.sh on Linux. Alternatively run ral-server --local.
 2. Keep the terminal open. Visit http://127.0.0.1:8080 on the same computer.
    Use the first account code in the terminal. Click Create token.
