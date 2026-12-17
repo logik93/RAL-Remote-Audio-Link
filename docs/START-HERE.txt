@@ -1,19 +1,27 @@
-RAL 1.0  /  Remote Audio Link  /  wavelogik
+RAL 1.1  /  Remote Audio Link  /  wavelogik
 
-Open RAL-Guide.pdf for illustrated setup and Debian service instructions.
+Extract this entire ZIP first. Open RAL-Guide.pdf for illustrated instructions.
 
-1. Choose Windows-x64, macOS-Universal or Linux-x64 for the server.
-   Run ./ral-server --init (PowerShell: .\ral-server.exe --init).
-   Edit ral.toml and supply your own fullchain.pem and privkey.pem.
-   Start the same executable without arguments. Open the public HTTPS URL.
-   Use the first account code from the terminal and create a token.
+FIRST TEST ON ONE COMPUTER (no certificate)
+1. Open Server and run Start-Local.cmd on Windows, Start-Local.command on
+   macOS, or ./Start-Local.sh on Linux. Alternatively run ral-server --local.
+2. Keep the terminal open. Visit http://127.0.0.1:8080 on the same computer.
+   Use the first account code in the terminal. Click Create token.
+3. Copy either complete bundle from Plugins into your DAW's plug-in folder.
+   Rescan and add RAL to a stereo track. Enter http://127.0.0.1:8080,
+   the token and a session name. Select Start streaming.
+4. Click Copy listener link and open it on this computer. Click Play.
 
-2. Choose the folder for your DAW computer. Copy the complete RAL.vst3
-   or RAL.clap into the host's plug-in directory. Rescan and add RAL.
-   Enter the HTTPS URL and API token, then select Start streaming.
+OTHER COMPUTERS
+A loopback link works only on the server computer. See page 9 of the guide
+for trusted LAN use. HTTP sends passwords, tokens and audio in cleartext.
+Never forward the HTTP port. Use HTTPS/WSS on public or untrusted networks.
 
-3. Send only the listener link. Never share your API token or private key.
+PUBLIC HTTPS
+Run ./ral-server --init or .\ral-server.exe --init in PowerShell.
+Edit ral.toml, provide fullchain.pem and privkey.pem and start the executable
+without arguments. The public and local examples use separate databases.
 
-Keep the data directory when upgrading. The server stores its configuration
-and database outside the executable. macOS binaries are ad hoc signed and
-not notarized. See NOTICE.md and LICENSE for distribution terms.
+Keep the configuration, database and private key safe when upgrading.
+Linux plug-ins require OpenSSL 3 and libsecret-1. macOS binaries are ad hoc
+signed without notarization. Windows binaries are unsigned.

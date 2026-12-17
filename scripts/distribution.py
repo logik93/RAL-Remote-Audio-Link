@@ -1,4 +1,4 @@
-"""Build the single RAL distribution from the two verified native workflows."""
+"""Assemble one ready-to-use ZIP per OS and a shared source archive."""
 from hashlib import sha256
 from pathlib import Path
 import os
@@ -10,16 +10,8 @@ import tarfile
 from zipfile import ZipFile, ZIP_DEFLATED
 
 tag = os.environ['TAG']
-root = Path('RAL-' + tag)
-root.mkdir()
-sources = root / 'Sources'
-sources.mkdir()
-licenses = root / 'Licenses'
+licenses = Path('server-licenses')
 licenses.mkdir()
-shutil.copy('LICENSE', root)
-shutil.copy('NOTICE.md', root)
-shutil.copy('docs/RAL-Guide.pdf', root)
-shutil.copy('docs/START-HERE.txt', root)
 shutil.copy('licenses/opus-COPYING.txt', licenses)
 
 
@@ -38,34 +30,6 @@ def verify_universal(path):
                 raise ValueError(f'Invalid Mach-O slice: {path}')
 
 
-for platform, folder in [('linux-x64','Linux-x64'), ('windows-x64','Windows-x64'),
-                         ('macos-universal','macOS-Universal')]:
-    target = root / folder
-    target.mkdir()
-    artifact, = Path('plugins').glob(f'RAL-*-{platform}.zip')
-    subprocess.run(['unzip', '-q', str(artifact), '-d', 'unpacked'], check=True)
-    package = Path('unpacked') / artifact.stem
-    for fmt in ['RAL.clap', 'RAL.vst3']:
-        shutil.move(package / fmt, target / fmt)
-    shutil.copytree(package / 'licenses', licenses / folder)
-    name = 'ral-server.exe' if platform == 'windows-x64' else 'ral-server'
-    server = target / name
-    shutil.copy(Path('native', 'ral-server-' + platform, name), server)
-    server.chmod(0o755)
-    shutil.copy('standalone/ral.example.toml', target)
-    if platform == 'macos-universal':
-        verify_universal(server)
-        for fmt in ['RAL.clap', 'RAL.vst3']:
-            binary, = (target / fmt / 'Contents/MacOS').iterdir()
-            verify_universal(binary)
-            binary.chmod(0o755)
-    else:
-        suffix = 'so' if platform == 'linux-x64' else 'vst3'
-        vst, = (target / 'RAL.vst3/Contents').glob(f'*/RAL.{suffix}')
-        for binary in [server, vst, target / 'RAL.clap']:
-            if binary.stat().st_size < 100000:
-                raise ValueError(f'Unexpected file size: {binary}')
-
 source = Path('source')
 modules = source / 'server/node_modules'
 for path in sorted((source / 'vendor').glob('*/*')):
@@ -80,25 +44,75 @@ for path in modules.rglob('LICENSE'):
 mit = (modules / 'simple-yenc/LICENSE').read_text().split('\n',1)[1]
 (licenses / 'npm/wasm-audio-decoders.txt').write_text(
     'opus-decoder and @wasm-audio-decoders/common\nCopyright 2021-2026 Ethan Halsall\n'+mit)
-with tarfile.open(sources / 'RAL.tar.gz', 'w:gz') as archive:
-    archive.add(source, arcname='RAL')
+
+
+def bundle(platform):
+    root = Path(f'RAL-{tag}-{platform}')
+    root.mkdir()
+    for doc in ['LICENSE', 'NOTICE.md', 'docs/START-HERE.txt', 'docs/RAL-Guide.pdf']:
+        shutil.copy(doc, root)
+    shutil.copytree(licenses, root / 'Licenses')
+    target = root / "Plugins"
+    target.mkdir()
+    artifact, = Path('plugins').glob(f'RAL-*-{platform}.zip')
+    subprocess.run(['unzip', '-q', str(artifact), '-d', 'unpacked'], check=True)
+    package = Path('unpacked') / artifact.stem
+    for fmt in ['RAL.clap', 'RAL.vst3']:
+        shutil.move(package / fmt, target / fmt)
+    shutil.copytree(package / 'licenses', root / 'Licenses/Plugins')
+    name = 'ral-server.exe' if platform == 'windows-x64' else 'ral-server'
+    server_dir = root / 'Server'
+    server_dir.mkdir()
+    server = server_dir / name
+    shutil.copy(Path('native', 'ral-server-' + platform, name), server)
+    server.chmod(0o755)
+    for example in ['ral.example.toml','ral.local.toml']:
+        shutil.copy(Path('standalone', example), server_dir)
+    if platform == 'windows-x64':
+        (server_dir / 'Start-Local.cmd').write_bytes(Path('deploy/start-local.cmd').read_text().replace('\n','\r\n').encode())
+    else:
+        launcher = server_dir / ('Start-Local.command' if platform == 'macos-universal' else 'Start-Local.sh')
+        shutil.copy('deploy/start-local.sh', launcher)
+        launcher.chmod(0o755)
+    if platform == 'macos-universal':
+        verify_universal(server)
+        for fmt in ['RAL.clap', 'RAL.vst3']:
+            binary, = (target / fmt / 'Contents/MacOS').iterdir()
+            verify_universal(binary)
+            binary.chmod(0o755)
+    else:
+        suffix = 'so' if platform == 'linux-x64' else 'vst3'
+        vst, = (target / 'RAL.vst3/Contents').glob(f'*/RAL.{suffix}')
+        for binary in [server, vst, target / 'RAL.clap']:
+            if binary.stat().st_size < 100000:
+                raise ValueError(f'Unexpected file size: {binary}')
+
+    with (root / 'SHA256SUMS').open('w') as checks:
+        for path in sorted(root.rglob('*')):
+            if path.is_file() and path.name != 'SHA256SUMS':
+                checks.write(f'{sha256(path.read_bytes()).hexdigest()}  {path.relative_to(root)}\n')
+    output = Path(str(root) + '.zip')
+    with ZipFile(output, 'w', ZIP_DEFLATED, strict_timestamps=False) as package:
+        for path in sorted(root.rglob('*')):
+            if path.is_symlink():
+                raise ValueError(f'Unexpected symbolic link: {path}')
+            package.write(path, compress_type=0 if path.suffix=='.gz' else ZIP_DEFLATED)
+    with ZipFile(output) as package:
+        if package.testzip():
+            raise ValueError('ZIP integrity check failed')
+        if platform != 'windows-x64' and not (package.getinfo(str(server)).external_attr >> 16) & stat.S_IXUSR:
+            raise ValueError('Server lost its executable bit')
+    return output
+
+
+files = [bundle(p) for p in ('linux-x64', 'windows-x64', 'macos-universal')]
 cpp, = Path('plugins').glob('*Corresponding-Source.tar.gz')
 openssl, = Path('plugins').glob('OpenSSL-*-Source.tar.gz')
-shutil.copy(cpp, sources / 'Plugin-dependencies.tar.gz')
-shutil.copy(openssl, sources)
-with (root / 'SHA256SUMS').open('w') as checks:
-    for path in sorted(root.rglob('*')):
-        if path.is_file() and path.name != 'SHA256SUMS':
-            checks.write(f'{sha256(path.read_bytes()).hexdigest()}  {path.relative_to(root)}\n')
-output = Path(str(root) + '.zip')
-with ZipFile(output, 'w', ZIP_DEFLATED, strict_timestamps=False) as package:
-    for path in sorted(root.rglob('*')):
-        if path.is_symlink():
-            raise ValueError(f'Unexpected symbolic link: {path}')
-        package.write(path, compress_type=0 if path.suffix=='.gz' else ZIP_DEFLATED)
-with ZipFile(output) as package:
-    if package.testzip():
-        raise ValueError('ZIP integrity check failed')
-    for platform in ['macOS-Universal','Linux-x64']:
-        if not (package.getinfo(f'{root}/{platform}/ral-server').external_attr >> 16) & stat.S_IXUSR:
-            raise ValueError('Server lost its executable bit')
+sources = Path(f'RAL-{tag}-Sources.tar.gz')
+with tarfile.open(sources, 'w:gz', compresslevel=2) as archive:
+    archive.add(source, arcname='RAL')
+    archive.add(cpp, arcname='Plugin-dependencies.tar.gz')
+    archive.add(openssl, arcname=openssl.name)
+with Path('SHA256SUMS').open('w') as checks:
+    for asset in [*files, sources]:
+        checks.write(f'{sha256(asset.read_bytes()).hexdigest()}  {asset.name}\n')

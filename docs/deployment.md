@@ -6,7 +6,7 @@ For the ready-to-run packages see the [illustrated guide](RAL-Guide.pdf). Build 
 
 Install CMake 3.22 or newer and the tools for your platform.
 
-- Linux requires an OpenSSL 3 development package, ALSA, FreeType, fontconfig, OpenGL and X11 development headers. The CI package list is in [build.yml](../.github/workflows/build.yml).
+- Linux requires an OpenSSL 3 development package, libsecret-1-dev, ALSA, FreeType, fontconfig, OpenGL and X11 development headers. The CI package list is in [build.yml](../.github/workflows/build.yml).
 - Windows uses Visual Studio 2022 and x64 OpenSSL. Set OPENSSL_ROOT_DIR to the installation directory and OPENSSL_USE_STATIC_LIBS to TRUE for static linking.
 - macOS uses the Xcode Command Line Tools and Apple Secure Transport. Add `'-DCMAKE_OSX_ARCHITECTURES=arm64;x86_64'` to the configure command for a Universal 2 build. Both architectures use portable Opus code in this configuration.
 
@@ -33,6 +33,6 @@ cargo test --release --locked
 
 For macOS, compile the x86_64-apple-darwin and aarch64-apple-darwin targets on a Mac. Combine the two executables with lipo, sign the result and verify both slices as shown in [server.yml](../.github/workflows/server.yml).
 
-Run `python smoke.py target/release/ral-server` from standalone on Linux with Chromium at /usr/bin/chromium, Python Playwright, websockets 16 and openssl. The test uses an isolated database and a temporary localhost certificate. It covers registration, cross-origin rejection, password checks, single-use tickets, a late listener receiving PCM and token revocation. Use `--screenshots` to refresh the dashboard and player images.
+Run `python smoke.py target/release/ral-server` from standalone on Linux with Chromium at /usr/bin/chromium, Python Playwright, websockets 16 and openssl. The test uses an isolated database and a temporary localhost certificate. It covers registration, cross-origin rejection, password checks, single-use tickets, a late listener receiving PCM and token revocation. Add `--local` to test certificate-free HTTP with short packets. Use `--screenshots` to refresh the dashboard and player images.
 
 The [optional PHP edition](stage-3.md) shares the SQLite schema and wire protocol. Stop both the PHP panel and relay before migrating a database. Keep a backup of SQLite and its WAL files.

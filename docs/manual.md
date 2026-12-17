@@ -1,10 +1,10 @@
-# RAL 1.0 user guide
+# RAL 1.1 user guide
 
 See the [illustrated PDF](RAL-Guide.pdf) for screenshots, port forwarding and a complete Debian systemd unit.
 
 ## Install the plug-in
 
-Download [RAL-v1.0.zip](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/download/v1.0/RAL-v1.0.zip). Choose the folder for your studio computer and copy the entire RAL.vst3 or RAL.clap into the matching directory.
+Download the [v1.1 bundle](https://github.com/logik93/RAL-Remote-Audio-Link-/releases/tag/v1.1) for the DAW computer. Extract it and copy the entire RAL.vst3 or RAL.clap from Plugins into the matching directory.
 
 | Platform | VST3 | CLAP |
 |---|---|---|
@@ -14,7 +14,15 @@ Download [RAL-v1.0.zip](https://github.com/logik93/RAL-Remote-Audio-Link-/releas
 
 Rescan the plug-ins in your DAW. Insert RAL by wavelogik on a stereo track or master bus. Place it after any effects you want listeners to hear.
 
-## Set up the server
+## Certificate-free mode
+
+For a same-machine test, run the launcher in Server or use `./ral-server --local` (PowerShell `.\ral-server.exe --local`). It uses http://127.0.0.1:8080, ignores configuration files and creates ral-local.sqlite in the working directory. Loopback links work only on this computer.
+
+To listen on another device in a trusted LAN, edit ral.local.toml. Replace both occurrences of 127.0.0.1 with the same private IPv4 address assigned to the server, e.g. 192.168.1.50. Run `./ral-server ral.local.toml` and enter http://192.168.1.50:8080 in the plug-in and browser. Only allow the local subnet through your firewall. The server requires matching local and advertised ports. Public addresses, DNS names and wildcard binds are rejected in HTTP mode.
+
+HTTP exposes audio, passwords and tokens to anyone able to observe the connection. Use separate credentials, keep registration closed and never forward the HTTP port or expose it through a public proxy.
+
+## Public HTTPS server
 
 If you already have a server, skip to the dashboard. Otherwise choose the directory matching your server machine and run `./ral-server --init` or `.\ral-server.exe --init` in PowerShell. Edit ral.toml in a text editor. Use the public hostname from your certificate and specify your PEM certificate chain and private key. Relative paths start at the configuration directory.
 
@@ -24,7 +32,7 @@ Run the same executable without arguments. Keep the terminal open. Protect the c
 
 ## Dashboard
 
-Open your public HTTPS address. On first use, enter the account code printed by the server, your email and a strong password. Keep open_registration disabled unless everyone on the internet should be able to broadcast.
+Open the address printed by the server. On first use, enter the account code printed by the server, your email and a strong password. Keep open_registration disabled unless everyone on the internet should be able to broadcast.
 
 ![Dashboard](images/server-panel.png)
 
@@ -34,14 +42,14 @@ Select **Create token** and copy the token immediately. It is shown once. Select
 
 ![Plug-in editor](images/plugin.png)
 
-1. Enter the public HTTPS address without a trailing slash. Paste the token and enter a session name.
+1. Enter the server URL without a trailing slash. Paste the token and enter a session name.
 2. Select Opus at 192 kb/s for a first test. Choose **Start streaming**, play the project and check the input meter.
 3. Refresh the dashboard and find the session created by the plug-in. A session created manually under the same name has a different link.
 4. Under **Session access**, set an optional password and expiry. Changes disconnect participants. Wait for the plug-in to reconnect.
 5. Click **Copy listener link** and send the link privately. Share any password through a separate channel.
 6. Select **Stop streaming** to end the transmission. Select **Close** in the dashboard to invalidate the link. Change the plug-in session name to start with a new link.
 
-The DAW saves the address, session name and ID, and quality. Re-enter the token after reopening the project.
+The DAW saves the address, session name and ID, and quality. A new editor restores the last server, session name and quality. The token for that address uses Windows Credential Manager, macOS Keychain or Linux Secret Service. If your vault is unavailable, the plug-in can still use a token in memory. Clear the token field and wait a second to remove the saved token for the current address. Changing addresses clears the visible token. Revoke a compromised token in the dashboard.
 
 ## Listen
 

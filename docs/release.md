@@ -1,7 +1,10 @@
-**Remote Audio Link by wavelogik** streams stereo audio from your DAW to a browser over HTTPS and WSS.
+**Remote Audio Link 1.1 by wavelogik** streams stereo audio from your DAW to a browser.
 
-Download **RAL-v1.0.zip** below. This single archive includes VST3, CLAP and a self-contained Rust server for Windows x64, Linux x64 and macOS Universal 2. Each Mac executable includes both Intel and Apple Silicon code.
+Download one ZIP for your operating system. Each includes VST3, CLAP, the Rust server, a local launcher, configuration examples and an illustrated English guide. The macOS Universal 2 bundle runs on Intel and Apple Silicon.
 
-Open **START-HERE.txt** and **RAL-Guide.pdf** for installation, manual TLS configuration and the first broadcast. The server requires your own certificate and private key. The interface and documentation are in English.
+- Run **Start-Local** in the Server folder for a certificate-free test on the same computer. Open **http://127.0.0.1:8080**.
+- A trusted private IPv4 LAN can use the separate ral.local.toml example. HTTP/WS sends credentials and audio unencrypted. Never forward this port. Public deployments require HTTPS/WSS.
+- New plug-in instances remember the last server, session name and quality. Tokens are stored separately in Windows Credential Manager, macOS Keychain or Linux Secret Service when available.
+- Version 1.1 negotiates roughly 5 ms audio packets, uses the Opus restricted low-delay mode, disables TCP coalescing on the relay and starts with a 20 ms adaptive player buffer. Actual latency depends on the network, DAW and playback device.
 
-The Mac binaries use ad hoc signatures without Apple notarization. Windows binaries are unsigned. The Linux plug-ins require OpenSSL 3. The archive includes checksums, third-party notices and corresponding source under Sources. RAL is licensed under AGPL-3.0-only.
+Linux plug-ins require OpenSSL 3 and libsecret-1. Mac binaries have ad hoc signatures without notarization. Windows binaries are unsigned. The SHA256SUMS file covers all downloads. Corresponding sources are in the separate Sources archive. RAL is licensed under AGPL-3.0-only.

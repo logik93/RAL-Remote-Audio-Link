@@ -69,7 +69,7 @@ jobs:
             exit 1
           }
           match_build build plugin CMakeLists.txt scripts/package-release.py tests/*.cpp
-          match_build server standalone/src standalone/Cargo.toml standalone/Cargo.lock standalone/ral.example.toml server
+          match_build server standalone/src standalone/Cargo.toml standalone/Cargo.lock standalone/ral.example.toml standalone/ral.local.toml server
       - uses: actions/download-artifact@v4
         with:
           github-token: ${{ github.token }}
@@ -91,8 +91,14 @@ jobs:
           npm ci --prefix source/server
           npm run build --prefix source/server
           cargo vendor --locked --manifest-path standalone/Cargo.toml source/vendor > /dev/null
-      - name: Assemble and verify the cross-platform ZIP
+      - name: Check HTTP publishing and short packet negotiation on Linux
+        run: |
+          chmod +x plugins/ral_probe native/ral-server-linux-x64/ral-server
+          python -m venv verify-env
+          verify-env/bin/pip install websockets==16.0
+          verify-env/bin/python scripts/verify-stream.py native/ral-server-linux-x64/ral-server plugins/ral_probe
+      - name: Assemble and verify the three platform bundles
         run: python scripts/distribution.py
       - name: Stage for release verification
         run: |
-          gh release create "$TAG" --verify-tag --draft --title "RAL $TAG · wavelogik" --notes-file docs/release.md RAL-*.zip
+          gh release create "$TAG" --verify-tag --draft --title "RAL $TAG · wavelogik" --notes-file docs/release.md RAL-*.zip RAL-*-Sources.tar.gz SHA256SUMS

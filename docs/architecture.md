@@ -14,11 +14,11 @@ Dashboard + tickets ─── HTTPS ────── Rust server and SQLite
 
 JUCE 8 and clap-juce-extensions share one C++20 processor, editor and state model. The raw SDKs would require separate host and lifecycle adapters. Keeping the audio path in one processor also lets both wrappers use the same pass-through and queue tests.
 
-The callback copies stereo samples into preallocated blocks, publishes them through a single-producer single-consumer ring and updates peak level. It does no network I/O, allocation, logging or locking. Overflow drops a streaming copy. A sample gap or rate change starts a new encoder epoch. The worker performs resampling, encoding, ticket requests and reconnects. The project saves the server, quality, session name and ID. Tokens stay in memory.
+The callback copies stereo samples into preallocated blocks, publishes them through a single-producer single-consumer ring and updates peak level. It does no network I/O, allocation, logging or locking. Overflow drops a streaming copy. A sample gap or rate change starts a new encoder epoch. The worker performs resampling, encoding, ticket requests and reconnects. The project saves the server, quality, session name and ID. The editor keeps last-used defaults in a per-user XML file and tokens in the OS vault, keyed by server origin. Neither the XML nor the DAW state contains credentials.
 
 ## Transport
 
-HTTPS and WSS share one public port. TCP can delay later packets while recovering a lost segment. WebRTC would offer UDP, congestion control and loss handling, with additional signaling, ICE, TURN and distribution infrastructure. WSS keeps the private relay simple and supports raw PCM.
+HTTPS and WSS share one public port. Explicit HTTP/WS mode is limited to loopback or private IPv4. The relay uses TCP_NODELAY for both modes. TCP can delay later packets while recovering a lost segment. WebRTC would offer UDP, congestion control and loss handling, with additional signaling, ICE, TURN and distribution infrastructure. WSS keeps the private relay simple and supports raw PCM.
 
 The Rust executable uses Axum and rustls with manually supplied PEM files. SQLite WAL stores accounts, sessions, API token digests and tickets. Passwords use bcrypt. The server checks the request host and browser origin, uses secure same-site cookies and enforces per-IP request limits. The relay has one publisher per session, a bounded broadcast queue and a configurable listener limit. It drops lagging connections. The server does not record audio.
 
@@ -42,4 +42,4 @@ The Rust executable uses Axum and rustls with manually supplied PEM files. SQLit
 | 22 | 2 | Frames per channel |
 | 24 | variable | Opus packet or interleaved little-endian float32 PCM |
 
-Opus carries 960 frames at 48 kHz. PCM carries 10 ms at 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The browser uses WebCodecs or a bundled WebAssembly decoder and schedules audio with Web Audio. An adaptive buffer trades extra delay for fewer underruns. RTT and queued audio are separate observations. To measure total latency, record a reference impulse and the listener output on the same clock, then compare peaks over multiple trials.
+When the server advertises `packet_ms: 5` in its ready message, Opus uses restricted low delay and 240 frames at 48 kHz. PCM uses floor(rate / 200) frames, including 220 at 44.1 kHz. Older servers use 960 Opus frames or 10 ms PCM. Supported PCM rates are 44.1, 48, 88.2, 96, 176.4 or 192 kHz. The browser uses WebCodecs or a bundled WebAssembly decoder and schedules audio with Web Audio. The adaptive buffer starts at 20 ms, estimates jitter from arrival and media timestamps, and can approach 12 ms on stable connections. It trades extra delay for fewer underruns. RTT and queued audio are separate observations. To measure total latency, record a reference impulse and the listener output on the same clock, then compare peaks over multiple trials.

@@ -1,20 +1,20 @@
 # Release contents
 
-The v1.0 ZIP contains the Linux x64, Windows x64 and macOS Universal 2 editions. Each platform directory holds a server executable, configuration example and both plug-in formats. Keep each plug-in bundle intact. See [the guide](RAL-Guide.pdf) for paths.
+Choose one v1.1 ZIP for Windows x64, Linux x64 or macOS Universal 2. Each contains Plugins, Server, two example configurations, a local launcher, an English guide and third-party notices. Keep each plug-in bundle intact.
 
 ## Verification
 
-Compare the archive SHA-256 with the digest shown by GitHub. From the extracted RAL-v1.0 directory run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. Inside macOS-Universal run the following to inspect the three executables.
+Compare the archive SHA-256 with the digest shown by GitHub. From the extracted bundle directory run `sha256sum -c SHA256SUMS` on Linux or `shasum -a 256 -c SHA256SUMS` on macOS. To inspect the Mac executables run the following.
 
 ```sh
-for file in ral-server RAL.clap/Contents/MacOS/RAL RAL.vst3/Contents/MacOS/RAL; do
+for file in Server/ral-server Plugins/RAL.clap/Contents/MacOS/RAL Plugins/RAL.vst3/Contents/MacOS/RAL; do
   lipo "$file" -verify_arch x86_64 arm64
 done
 ```
 
 ## Source layout
 
-Extract Sources/RAL.tar.gz for the tagged project, Rust vendor directory and browser assets. Extract Plugin-dependencies.tar.gz for the C++ libraries. The separate OpenSSL source archive corresponds to the Windows dependency. RAL uses system OpenSSL on Linux and Apple system TLS on macOS.
+Extract RAL-v1.1-Sources.tar.gz to obtain the tagged RAL project, Rust vendor directory and browser assets. Extract Plugin-dependencies.tar.gz for the C++ libraries. The separate OpenSSL source archive corresponds to the Windows dependency. RAL uses system OpenSSL on Linux and Apple system TLS on macOS.
 
 To use the bundled C++ source trees, run the following in the project directory with VENDOR set to the absolute path of the extracted C++ vendor folder.
 
@@ -39,4 +39,4 @@ cargo --config 'source.crates-io.replace-with="vendored"' \
 
 ## Release process
 
-The native workflows create tested plug-in and server artifacts. The distribution workflow checks that the tagged sources match successful master builds before packaging them. It stages a draft for checksum and archive verification before publication.
+The native workflows create tested plug-in and server artifacts. The distribution workflow checks that the tagged sources match successful master builds before packaging them. It stages the bundles and shared sources in a draft for checksum and archive verification before publication.
