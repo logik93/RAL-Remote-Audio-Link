@@ -1,6 +1,7 @@
 name: RAL Server
 on:
   push:
+    branches: ['**']
     paths: ['standalone/**', 'server/public/**', 'server/src/schema.sql', '.github/workflows/server.yml']
     tags: ['server-*']
   pull_request:
@@ -25,6 +26,7 @@ jobs:
       - run: npm ci --prefix server && npm run build --prefix server
       - run: rustup toolchain install 1.94.0 --profile minimal
       - run: cargo +1.94.0 build --manifest-path standalone/Cargo.toml --release --locked
+      - run: cargo +1.94.0 test --manifest-path standalone/Cargo.toml --release --locked
       - shell: bash
         run: |
           binary=./standalone/target/release/ral-server${{ matrix.ext }}

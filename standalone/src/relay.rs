@@ -193,42 +193,76 @@ async fn run(app: Shared, mut socket: WebSocket) -> Option<()> {
     let mut hits = 0;
     loop {
         tokio::select! {
-        _=tick.tick()=>{
-        if last.elapsed()>Duration::from_secs(30){return None}
-        let a=app.clone();
-        tokio::task::spawn_blocking(move||db(&a).ok()?.query_row("SELECT 1 FROM sessions WHERE id=? AND revision=? AND closed_at IS NULL AND (expires_at IS NULL OR expires_at>?) AND (? IS NULL OR EXISTS(SELECT 1 FROM api_tokens WHERE id=? AND revoked_at IS NULL))",params![id,revision,now(),token,token],|_|Ok(())).ok()).await.ok()??;
-        }
-        out=rx.recv()=>{
-        let msg=out.ok()?;
-        if token.is_none() || matches!(&msg,Message::Text(t) if t.contains("\"status\"")){send(&mut socket,msg).await?}
-        }
-        incoming=socket.recv()=>{
-        last=Instant::now();
-        if window.elapsed()>=Duration::from_secs(1){window=last;hits=0}
-        hits+=1;if hits>130{return None}
-        match incoming?.ok()?{
-        Message::Text(t) if t.len()<=4096=>{
-        let d:Value=serde_json::from_str(&t).ok()?;
-        if d["type"]=="ping"{
-        send(&mut socket,text(json!({"type":"pong","id":d["id"].as_i64()?}))).await?;
-        }else{
-        token?;
-        stream.configure(&d)?;
-        let mut rooms=app.rooms.lock().unwrap();
-        let room=rooms.get_mut(&id)?;
-        room.epoch+=1;
-        let f=text(json!({"type":"format","epoch":room.epoch,"rate":stream.rate,"codec":stream.codec,"channels":2}));
-        room.format=Some(f.clone());
-        let _=room.tx.send(f);
-        }}
-        Message::Binary(b) if token.is_some()=>{
-        stream.accept(&b)?;
-        let _=app.rooms.lock().unwrap().get(&id)?.tx.send(Message::Binary(b));
-        }
-        Message::Ping(_)|Message::Pong(_)=>(),
-        _=>return None
-        }
-        }
+            _ = tick.tick() => {
+                if last.elapsed() > Duration::from_secs(30) { return None }
+                let a = app.clone();
+                tokio::task::spawn_blocking(move || {
+                    db(&a).ok()?.query_row(
+                        "SELECT 1 FROM sessions WHERE id=? AND revision=?
+                         AND closed_at IS NULL AND (expires_at IS NULL OR expires_at>?)
+                         AND (? IS NULL OR EXISTS(SELECT 1 FROM api_tokens
+                             WHERE id=? AND revoked_at IS NULL))",
+                        params![id,revision,now(),token,token], |_| Ok(())
+                    ).ok()
+                }).await.ok()??;
+            }
+            out = rx.recv() => {
+                // A lagging receiver must reconnect instead of delaying live audio.
+                let msg = out.ok()?;
+                if token.is_none() || matches!(&msg, Message::Text(t) if t.contains("\"status\"")) {
+                    send(&mut socket,msg).await?
+                }
+            }
+            incoming = socket.recv() => {
+                last = Instant::now();
+                if window.elapsed() >= Duration::from_secs(1) { window=last; hits=0 }
+                hits+=1;
+                if hits>130 { return None }
+                match incoming?.ok()? {
+                    Message::Text(t) if t.len()<=4096 => {
+                        let d:Value=serde_json::from_str(&t).ok()?;
+                        if d["type"]=="ping" {
+                            send(&mut socket,text(json!({"type":"pong","id":d["id"].as_i64()?}))).await?;
+                        } else {
+                            token?;
+                            stream.configure(&d)?;
+                            let mut rooms=app.rooms.lock().unwrap();
+                            let room=rooms.get_mut(&id)?;
+                            room.epoch+=1;
+                            let f=text(json!({"type":"format","epoch":room.epoch,
+                                "rate":stream.rate,"codec":stream.codec,"channels":2}));
+                            room.format=Some(f.clone());
+                            let _=room.tx.send(f);
+                        }
+                    }
+                    Message::Binary(b) if token.is_some() => {
+                        stream.accept(&b)?;
+                        let _=app.rooms.lock().unwrap().get(&id)?.tx.send(Message::Binary(b));
+                    }
+                    Message::Ping(_)|Message::Pong(_)=>(),
+                    _=>return None
+                }
+            }
         }
     }
+}
+
+#[test]
+fn opus_sequence_and_format() {
+    let mut stream = Stream::default();
+    let mut format = json!({"type":"format","rate":44100,"channels":2,"codec":1});
+    assert!(stream.configure(&format).is_none());
+    format["rate"] = json!(48000);
+    stream.configure(&format).unwrap();
+    let mut packet = [0u8; 27];
+    packet[..3].copy_from_slice(b"RA\x01");
+    packet[16..].copy_from_slice(&[0, 0, 187, 128, 2, 1, 3, 192, 248, 255, 254]);
+    assert!(stream.accept(&packet[..24]).is_none());
+    stream.accept(&packet).unwrap();
+    assert!(stream.accept(&packet).is_none());
+    packet[7] = 1;
+    packet[14] = 4;
+    assert!(stream.accept(&packet).is_none());
+    packet[3] = 1;
+    stream.accept(&packet).unwrap();
 }

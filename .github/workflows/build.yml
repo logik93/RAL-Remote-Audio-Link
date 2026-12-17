@@ -1,6 +1,7 @@
 name: Build RAL
 on:
   push:
+    paths-ignore: ['standalone/**', 'docs/**', 'README.md', '.github/workflows/server.yml']
     branches: ['**']
     tags: ['v*']
   pull_request:
