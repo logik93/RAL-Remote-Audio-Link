@@ -49,7 +49,8 @@ jobs:
           npm ci --prefix source/server
           npm run build --prefix source/server
           cargo vendor --locked --manifest-path standalone/Cargo.toml source/vendor > /dev/null
-          python scripts/package-server.py
+          git show "$GITHUB_SHA:scripts/package-server.py" > source/scripts/package-server.py
+          python source/scripts/package-server.py
           cp docs/RAL-Server-PL.pdf release/
           tar -czf release/RAL-Server-Source.tar.gz source
           cd release

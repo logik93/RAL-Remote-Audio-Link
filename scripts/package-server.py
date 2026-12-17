@@ -12,7 +12,7 @@ for platform in ('linux-x64','windows-x64','macos-arm64','macos-x64'):
     if binary.stat().st_size < 1_000_000:
         raise ValueError(f'Incomplete binary for {platform}')
     binary.chmod(0o755)
-    with ZipFile(f'release/RAL-Server-{version}-{platform}.zip','w',ZIP_DEFLATED) as z:
+    with ZipFile(f'release/RAL-Server-{version}-{platform}.zip','w',ZIP_DEFLATED,strict_timestamps=False) as z:
         z.write(binary,name)
         for doc in ['LICENSE','docs/RAL-Server-PL.pdf','licenses/opus-COPYING.txt']:
             z.write(doc,Path(doc).name)
